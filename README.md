@@ -4,6 +4,10 @@ GraphBusters is a Rust prototype for investigating empty results from graph quer
 
 GraphBusters is a working name and has not been cleared for trademark use. The project is independent and is not affiliated with any entertainment franchise.
 
+## Demo video
+
+[Watch GraphBusters diagnosis on Vimeo](https://vimeo.com/1252144551).
+
 ## Visual walkthrough
 
 GraphBusters checks whether the requested path exists. If it does not, it tests candidate relationships one at a time, checks whether each one makes the query match, and discards the trial change. A candidate is a possible explanation, not a confirmed fact.
