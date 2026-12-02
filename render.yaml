@@ -3,6 +3,7 @@ services:
     name: graphbusters
     runtime: docker
     plan: free
+    region: frankfurt
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /healthz
