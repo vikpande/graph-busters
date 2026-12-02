@@ -40,6 +40,10 @@ This CSV example shows the path editor, a missing relationship, two tested candi
 
 The demo graph has a project, a contributor, and a task. The query checks whether the contributor is assigned to the task. In the missing-assignment scenario, that relationship is absent, so the app tests it as a temporary change. All demo data is synthetic.
 
+## How it uses Relate
+
+The built-in scenarios use Relate's in-memory mode. Their synthetic graph is created in `src/lib.rs`; there is no persistent graph file. Each candidate relationship is tested in its own transaction, then rolled back. JSON and CSV imports do not use Relate storage. The web app keeps them in memory for each browser session, expires them after an hour without use, and clears them when the server restarts.
+
 The project draws on [Efficiently Computing Provenance Graphs for Queries with Negation](https://arxiv.org/abs/1701.05699) by Seokki Lee, Sven Koehler, Bertram Ludaescher, and Boris Glavic (2017). The paper uses Datalog rewriting and relational execution. GraphBusters does not implement that algorithm or support general negation.
 
 The project also takes inspiration from [Witness: Why does this query return this row?](https://devpost.com/software/witness-why-does-this-query-return-this-row), which looks at evidence for existing query results. GraphBusters focuses on missing results. It is independent; we do not claim collaboration or shared code.
