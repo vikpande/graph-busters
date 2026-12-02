@@ -1,0 +1,6 @@
+{
+  "start_id": "svc-checkout",
+  "end_id": "incident-204",
+  "node_labels": ["Service", "Engineer", "Incident"],
+  "edge_types": ["HAS_ON_CALL", "INVESTIGATES"]
+}

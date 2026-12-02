@@ -1,0 +1,5 @@
+id,label,properties_json
+svc-checkout,Service,"{""owner"":""Platform""}"
+eng-morgan,Engineer,"{""shift"":""day""}"
+eng-river,Engineer,"{""shift"":""night""}"
+incident-204,Incident,"{""severity"":""medium""}"

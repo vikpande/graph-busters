@@ -1,0 +1,41 @@
+{
+  "nodes": [
+    {
+      "id": "project-aurora",
+      "label": "Project",
+      "properties": {
+        "name": "Aurora"
+      }
+    },
+    {
+      "id": "contributor-ada",
+      "label": "Contributor",
+      "properties": {
+        "team": "Platform"
+      }
+    },
+    {
+      "id": "task-42",
+      "label": "Task",
+      "properties": {
+        "title": "Publish release notes"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "project-aurora",
+      "type": "HAS_CONTRIBUTOR",
+      "to": "contributor-ada",
+      "source": "project-roster.csv",
+      "observed_at": "2026-11-30",
+      "note": "Contributor appears in the project roster"
+    }
+  ],
+  "query": {
+    "start_id": "project-aurora",
+    "end_id": "task-42",
+    "node_labels": ["Project", "Contributor", "Task"],
+    "edge_types": ["HAS_CONTRIBUTOR", "ASSIGNED_TO"]
+  }
+}

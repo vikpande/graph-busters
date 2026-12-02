@@ -1,0 +1,1451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive demo for investigating missing results in graph queries.">
+  <title>GraphBusters | Graph query diagnosis</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #182b36;
+      background: #f4f6f5;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --ink: #182b36;
+      --muted: #62727a;
+      --line: #e1e8e5;
+      --surface: #fff;
+      --accent: #147d70;
+      --accent-dark: #0e685d;
+      --soft-accent: #e8f4f1;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; }
+    .topbar {
+      height: 74px;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      max-width: 1240px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: var(--accent);
+      border-radius: 11px;
+    }
+    .brand-mark svg { width: 23px; height: 23px; }
+    .brand-name { font-size: 1rem; font-weight: 750; letter-spacing: -.025em; }
+    .brand-caption {
+      display: block;
+      margin-top: 2px;
+      color: #7a898e;
+      font-size: .62rem;
+      font-weight: 700;
+      letter-spacing: .13em;
+    }
+    .environment {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      color: #477068;
+      background: #f0f7f4;
+      border: 1px solid #dcebe5;
+      border-radius: 999px;
+      font-size: .68rem;
+      font-weight: 750;
+      letter-spacing: .08em;
+    }
+    .environment-dot { width: 7px; height: 7px; background: #42a47c; border-radius: 50%; }
+    main { max-width: 1240px; margin: 0 auto; padding: 42px 32px 32px; }
+    .page-intro { margin-bottom: 28px; }
+    .eyebrow, .section-kicker {
+      color: var(--accent);
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .page-intro h1 {
+      max-width: 900px;
+      margin: 10px 0 8px;
+      color: #172d38;
+      font-size: clamp(1.85rem, 2.8vw, 2.3rem);
+      font-weight: 650;
+      letter-spacing: -.04em;
+      line-height: 1.16;
+      text-wrap: balance;
+    }
+    .page-intro p {
+      max-width: 900px;
+      margin: 0;
+      color: var(--muted);
+      font-size: .94rem;
+      line-height: 1.55;
+      text-wrap: pretty;
+    }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 350px;
+      grid-template-areas:
+        "graph query"
+        "diagnosis explanation";
+      gap: 18px;
+      align-items: stretch;
+    }
+    .panel {
+      min-width: 0;
+      padding: 22px 24px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: 0 2px 6px #19332a05, 0 12px 30px #19332a06;
+    }
+    .query-panel { grid-area: query; align-self: start; }
+    .graph-panel { grid-area: graph; }
+    .diagnosis-panel { grid-area: diagnosis; }
+    .explanation-panel { grid-area: explanation; }
+    .section-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .section-heading h2 {
+      margin: 5px 0 0;
+      color: var(--ink);
+      font-size: 1.07rem;
+      font-weight: 700;
+      letter-spacing: -.025em;
+    }
+    .dataset-badge {
+      flex: 0 0 auto;
+      padding: 6px 8px;
+      color: #64746f;
+      background: #f3f6f4;
+      border-radius: 6px;
+      font-size: .62rem;
+      font-weight: 750;
+      letter-spacing: .08em;
+    }
+    .controls { display: grid; gap: 14px; }
+    label { display: grid; gap: 7px; color: #3a4b53; font-size: .78rem; font-weight: 700; }
+    input, select {
+      width: 100%;
+      height: 42px;
+      padding: 0 12px;
+      color: #20343d;
+      background: #fff;
+      border: 1px solid #d4dfdb;
+      border-radius: 8px;
+      font: inherit;
+      font-size: .88rem;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    input:focus, select:focus {
+      border-color: #58a495;
+      box-shadow: 0 0 0 3px #147d701a;
+      outline: none;
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-size: .88rem;
+      font-weight: 720;
+      min-height: 44px;
+      padding: 11px 15px;
+      transition: background .15s ease, transform .15s ease;
+    }
+    button:hover { background: var(--accent-dark); }
+    button:active { transform: translateY(1px); }
+    button:focus-visible { outline: 3px solid #147d7040; outline-offset: 2px; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .scenario-description { margin: 15px 0 0; padding: 12px 13px; color: #5c6e71; background: #f5f8f6; border-radius: 8px; font-size: .79rem; line-height: 1.55; }
+    .query-pattern { margin-top: 15px; padding-top: 13px; border-top: 1px solid #edf1ef; }
+    .query-pattern-label, .detail-heading {
+      display: block;
+      margin-bottom: 8px;
+      color: #75847f;
+      font-size: .63rem;
+      font-weight: 800;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .query-pattern code {
+      display: block;
+      color: #38695f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .68rem;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    .graph-wrap {
+      overflow-x: auto;
+      padding: 16px 10px;
+      background-color: #fbfcfb;
+      background-image: radial-gradient(#dce5e1 0.8px, transparent 0.8px);
+      background-size: 17px 17px;
+      border: 1px solid #edf1ef;
+      border-radius: 10px;
+    }
+    #graph { display: block; min-width: 680px; width: 100%; height: auto; }
+    .node rect { fill: #fff; stroke: #d7e2de; stroke-width: 1.4; rx: 10; filter: drop-shadow(0 3px 6px #1a352b0d); }
+    .node .kind { fill: #74837f; font-size: 11px; font-weight: 650; letter-spacing: .03em; }
+    .node .id { fill: #20363e; font-size: 14px; font-weight: 730; }
+    .edge { stroke: #6f8881; stroke-width: 2; }
+    .edge-label-bg { fill: #fff; fill-opacity: .96; stroke: #e7eeea; stroke-width: .7; }
+    .edge-label { fill: #506761; font-size: 10px; font-weight: 700; text-anchor: middle; }
+    .hypothetical { stroke: #be852b; stroke-dasharray: 6 5; }
+    .hypothetical-label { fill: #92651f; font-size: 10px; font-weight: 750; text-anchor: middle; }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 14px; color: #687873; font-size: .72rem; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; }
+    .legend-line { width: 23px; height: 0; border-top: 2px solid #6f8881; }
+    .legend-line.dashed { border-top: 2px dashed #be852b; }
+    #result {
+      min-height: 88px;
+      padding: 15px 16px;
+      color: #43565a;
+      background: #f6f8f7;
+      border: 1px solid #e8eeeb;
+      border-radius: 9px;
+      font-size: .84rem;
+      line-height: 1.6;
+    }
+    #result[data-state]::before {
+      display: block;
+      margin-bottom: 6px;
+      color: #73817d;
+      content: attr(data-state);
+      font-size: .63rem;
+      font-weight: 800;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+    #result[data-state="missing"] { color: #674a19; background: #fffaf0; border-color: #f0e2c5; }
+    #result[data-state="missing"]::before { color: #9b6b18; }
+    #result[data-state="present"] { color: #285d4f; background: #f1f8f4; border-color: #dcece2; }
+    #result[data-state="present"]::before { color: #348263; }
+    #result[data-state="unresolved"], #result[data-state="error"] { color: #804543; background: #fff6f5; border-color: #f0dfdd; }
+    #result[data-state="unresolved"]::before, #result[data-state="error"]::before { color: #a6534e; }
+    .answer-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 10px; }
+    .answer-check {
+      min-width: 0;
+      padding: 9px 10px;
+      background: #f6f8f7;
+      border: 1px solid #e8eeeb;
+      border-radius: 8px;
+    }
+    .answer-check span { display: block; color: #798783; font-size: .61rem; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+    .answer-check strong { display: block; margin-top: 4px; color: #43565a; font-size: .72rem; font-weight: 700; }
+    .answer-check strong[data-value="yes"] { color: #28775a; }
+    .answer-check strong[data-value="no"] { color: #9a6a22; }
+    #explanation { margin: 0; color: #4b5e63; font-size: .86rem; line-height: 1.7; }
+    .evidence-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+    .evidence-group { min-width: 0; padding-top: 12px; border-top: 1px solid #edf1ef; }
+    .detail-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+    .detail-list li {
+      color: #50635f;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .66rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .repair-section { margin-top: 15px; padding-top: 13px; border-top: 1px solid #edf1ef; }
+    .repair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .repair-card { min-width: 0; padding: 12px; background: #fbfcfb; border: 1px solid #e2eae6; border-radius: 9px; }
+    .repair-card[data-passes="true"] { border-color: #cfe5d8; background: #f7fbf8; }
+    .repair-card[data-passes="false"] { border-color: #eed9d4; background: #fff9f8; }
+    .repair-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .repair-option { color: #6f7e79; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .repair-name { margin: 3px 0 0; color: #263b42; font-size: .78rem; font-weight: 750; }
+    .repair-state { color: #477068; font-size: .63rem; font-weight: 750; }
+    .repair-card[data-passes="false"] .repair-state { color: #a6534e; }
+    .repair-edge { margin: 0 0 7px; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .64rem; overflow-wrap: anywhere; }
+    .repair-meta { margin: 0 0 10px; color: #76847f; font-size: .65rem; line-height: 1.45; }
+    .repair-card button { width: 100%; min-height: 34px; padding: 7px 10px; font-size: .7rem; }
+    .explanation-mark {
+      display: inline-grid;
+      width: 28px;
+      height: 28px;
+      margin-right: 10px;
+      place-items: center;
+      color: var(--accent);
+      background: var(--soft-accent);
+      border-radius: 8px;
+      font-size: .77rem;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+    .notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 15px 17px;
+      color: #6f654d;
+      background: #faf8f2;
+      border: 1px solid #eee8d8;
+      border-radius: 10px;
+      font-size: .77rem;
+      line-height: 1.55;
+    }
+    .notice-icon { flex: 0 0 auto; color: #a37a31; font-size: 1rem; font-weight: 800; }
+    .notice p { margin: 0; }
+    [hidden] { display: none !important; }
+    .import-panel { margin-top: 20px; padding: 0; }
+    .import-panel > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px;
+      color: var(--ink);
+      cursor: pointer;
+      font-size: .96rem;
+      font-weight: 720;
+      list-style: none;
+    }
+    .import-panel > summary::-webkit-details-marker { display: none; }
+    .import-panel > summary::after { content: "+"; color: var(--accent); font-size: 1.2rem; }
+    .import-panel[open] > summary::after { content: "−"; }
+    .import-summary-note { color: #788781; font-size: .7rem; font-weight: 600; }
+    .import-body { padding: 0 24px 24px; border-top: 1px solid #edf1ef; }
+    .import-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 22px; padding-top: 22px; }
+    .import-section { min-width: 0; padding: 17px; background: #fbfcfb; border: 1px solid #edf1ef; border-radius: 10px; }
+    .import-section h3 { margin: 0 0 14px; color: #263b42; font-size: .87rem; font-weight: 750; }
+    .import-controls { display: grid; gap: 12px; }
+    .csv-file-label { margin-top: 10px; }
+    .file-input {
+      height: auto;
+      min-height: 44px;
+      padding: 6px;
+      color: #53665f;
+      background: #fff;
+      border-color: #dce5e1;
+      font-size: .75rem;
+    }
+    .file-input::file-selector-button {
+      margin-right: 10px;
+      padding: 8px 11px;
+      color: #38695f;
+      background: #e8f4f1;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+    .file-input::file-selector-button:hover { background: #dceee9; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+    .button-row button, .add-hop-button { min-height: 38px; padding: 8px 12px; font-size: .75rem; }
+    button.secondary { color: #38695f; background: #e8f4f1; }
+    button.secondary:hover { background: #dceee9; }
+    .import-status { min-height: 1.3em; margin: 0; color: #667771; font-size: .73rem; line-height: 1.5; }
+    .import-status[data-state="error"] { color: #a6534e; }
+    .import-status[data-state="success"] { color: #28775a; }
+    .path-validation { min-height: 1.2em; margin: -3px 0 0; color: #9a6a22; font-size: .68rem; line-height: 1.4; }
+    .path-validation[data-valid="true"] { color: #28775a; }
+    .import-preview { margin-top: 16px; padding-top: 14px; border-top: 1px solid #edf1ef; }
+    .import-preview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .import-preview-heading h4 { margin: 0; color: #354a4c; font-size: .76rem; }
+    .import-preview-heading span { color: #7d8984; font-size: .65rem; }
+    .import-data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .import-data-list { display: grid; gap: 6px; max-height: 190px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+    .import-data-list li { padding: 7px 8px; background: #f7f9f8; border: 1px solid #edf1ef; border-radius: 6px; overflow-wrap: anywhere; }
+    .import-node-id, .import-edge-line { display: block; color: #415953; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .65rem; line-height: 1.5; }
+    .import-node-label, .import-provenance { display: block; margin-top: 2px; color: #788781; font-size: .64rem; line-height: 1.45; }
+    .path-builder { display: grid; gap: 12px; }
+    .path-endpoints { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .path-steps { display: grid; gap: 8px; }
+    .path-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+    .path-step label { min-width: 0; font-size: .69rem; }
+    .path-step input, .path-endpoints input { height: 38px; font-size: .77rem; }
+    .path-step .remove-hop { min-width: 34px; min-height: 38px; padding: 5px; color: #687873; background: #f1f5f3; font-size: 1rem; }
+    .path-step .remove-hop:hover { color: #8d4643; background: #fbefed; }
+    .path-editor-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .path-editor-actions span { color: #788781; font-size: .65rem; }
+    .import-diagnosis { margin-top: 22px; padding-top: 20px; border-top: 1px solid #edf1ef; }
+    .import-diagnosis h3 { margin: 0 0 10px; color: #263b42; font-size: .87rem; }
+    .path-result { margin: 0; padding: 11px 13px; color: #52635f; background: #f6f8f7; border: 1px solid #e8eeeb; border-radius: 8px; font-size: .76rem; line-height: 1.55; }
+    .path-result[data-state="present"] { color: #285d4f; background: #f1f8f4; border-color: #dcece2; }
+    .path-result[data-state="missing"] { color: #674a19; background: #fffaf0; border-color: #f0e2c5; }
+    .path-result[data-state="unresolved"], .path-result[data-state="error"] { color: #804543; background: #fff6f5; border-color: #f0dfdd; }
+    .path-visual-section { margin-top: 16px; padding: 13px 14px 10px; background: #fbfcfb; border: 1px solid #e9efec; border-radius: 9px; }
+    .path-visual-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+    .path-visual-heading h4 { margin: 0; color: #52645f; font-size: .65rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    #path-visual-caption { margin: 0; color: #7a8984; font-size: .64rem; text-align: right; }
+    .path-visual-scroll { overflow-x: auto; }
+    .path-visual { display: flex; align-items: center; width: max-content; min-width: 100%; padding: 6px 2px 9px; }
+    .path-visual-node { display: grid; flex: 0 0 150px; min-height: 60px; align-content: center; gap: 4px; padding: 9px 11px; background: #fff; border: 1px solid #dfe8e4; border-radius: 8px; box-shadow: 0 2px 5px #19332a08; }
+    .path-visual-node-label { color: #70817b; font-size: .59rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .path-visual-node-id { color: #2e4445; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .67rem; font-weight: 700; overflow-wrap: anywhere; }
+    .path-visual-node-id[data-missing="true"] { color: #9aa5a1; font-family: inherit; font-size: .62rem; font-weight: 600; }
+    .path-visual-link { display: flex; flex: 0 0 105px; flex-direction: column; align-items: center; gap: 7px; padding: 0 8px; }
+    .path-visual-edge-label { max-width: 105px; color: #58716a; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .57rem; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+    .path-visual-line { position: relative; width: 100%; border-top: 2px solid #66877d; }
+    .path-visual-line::after { position: absolute; top: -5px; right: -1px; width: 7px; height: 7px; border-top: 2px solid #66877d; border-right: 2px solid #66877d; content: ""; transform: rotate(45deg); }
+    .path-visual-link[data-kind="hypothetical"] .path-visual-edge-label { color: #92651f; }
+    .path-visual-link[data-kind="hypothetical"] .path-visual-line { border-top: 2px dashed #be852b; }
+    .path-visual-link[data-kind="hypothetical"] .path-visual-line::after { border-color: #be852b; }
+    .path-visual-link[data-kind="expected"] .path-visual-edge-label { color: #8a9691; }
+    .path-visual-link[data-kind="expected"] .path-visual-line { border-top: 2px dashed #aab5b0; }
+    .path-visual-link[data-kind="expected"] .path-visual-line::after { border-color: #aab5b0; }
+    .path-visual-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; color: #7a8984; font-size: .6rem; }
+    .path-visual-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .path-visual-legend i { width: 17px; border-top: 2px solid #66877d; }
+    .path-visual-legend .hypothetical-key { border-top-style: dashed; border-color: #be852b; }
+    .path-visual-legend .expected-key { border-top-style: dashed; border-color: #aab5b0; }
+    .path-evidence { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .path-evidence h4 { margin: 0 0 8px; color: #75847f; font-size: .62rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    .path-evidence-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+    .path-evidence-list li { padding: 8px 9px; background: #f8faf9; border: 1px solid #edf1ef; border-radius: 7px; }
+    .path-repair-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+    .path-repair-card { padding: 11px 12px; background: #fffaf0; border: 1px solid #f0e2c5; border-radius: 8px; }
+    .path-repair-card h4 { margin: 0 0 6px; color: #72531c; font-size: .72rem; }
+    .path-repair-card p { margin: 0 0 8px; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .65rem; overflow-wrap: anywhere; }
+    .path-repair-card .path-evidence-list { margin-top: 8px; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      margin-top: 22px;
+      color: #82908c;
+      font-size: .72rem;
+    }
+    @media (max-width: 960px) {
+      .topbar { height: 66px; }
+      .topbar-inner { padding: 0 20px; }
+      main { padding: 32px 20px 26px; }
+      .page-intro { margin-bottom: 22px; }
+      .workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+          "query"
+          "graph"
+          "diagnosis"
+          "explanation";
+        gap: 14px;
+      }
+      .panel { padding: 19px; }
+      .import-panel { padding: 0; }
+      .import-panel > summary { padding: 18px 19px; }
+      .import-body { padding: 0 19px 19px; }
+      .import-grid { grid-template-columns: 1fr; gap: 22px; }
+    }
+    @media (max-width: 480px) {
+      .topbar-inner { padding: 0 15px; }
+      main { padding: 27px 15px 22px; }
+      .brand-mark { width: 34px; height: 34px; }
+      .environment { padding: 6px 8px; font-size: .58rem; }
+      .page-intro h1 { font-size: 1.85rem; }
+      .panel { padding: 17px; }
+      .evidence-groups, .repair-grid { grid-template-columns: 1fr; }
+      .import-data-grid, .path-endpoints, .path-evidence { grid-template-columns: 1fr; }
+      .path-step { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+      .import-summary-note { display: none; }
+      footer { flex-direction: column; gap: 5px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M6 7.5 12 4l6 3.5v9L12 20l-6-3.5v-9Z" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="6" cy="7.5" r="2" fill="currentColor"/>
+            <circle cx="18" cy="7.5" r="2" fill="currentColor"/>
+            <circle cx="12" cy="20" r="2" fill="currentColor"/>
+            <path d="m7.7 8.5 3 8.6m5.6-8.6-3 8.6m-5.3-9h8" stroke="currentColor" stroke-width="1.4"/>
+          </svg>
+        </span>
+        <span class="brand-name">GraphBusters<span class="brand-caption">GRAPH DIAGNOSTICS</span></span>
+      </div>
+      <div class="environment"><span class="environment-dot"></span>INTERACTIVE DEMO</div>
+    </div>
+  </header>
+  <main>
+    <section class="page-intro">
+      <div class="eyebrow">Graph diagnostics demo</div>
+      <h1>Investigate missing connections in your graph.</h1>
+      <p>Choose a built-in scenario or import a graph. See why a path is missing and whether adding a relationship would make it match.</p>
+    </section>
+    <div class="workspace">
+    <section class="panel query-panel" aria-labelledby="query-title">
+      <div class="section-heading">
+        <div><div class="section-kicker">01 / SCENARIO</div><h2 id="query-title">Choose a scenario</h2></div>
+      </div>
+      <form id="diagnose-form" class="controls">
+        <label>Scenario
+          <select id="scenario" name="scenario" required></select>
+        </label>
+        <label>Project ID
+          <input name="project" value="project-alpha" required>
+        </label>
+        <label>Task ID
+          <input name="task" value="task-1" required>
+        </label>
+        <button id="submit" type="submit">Run diagnosis</button>
+      </form>
+      <p id="scenario-description" class="scenario-description"></p>
+      <div class="query-pattern">
+        <span class="query-pattern-label">Expected path</span>
+        <code>(:Project)-[:HAS_CONTRIBUTOR]-&gt;(:Contributor)-[:ASSIGNED_TO]-&gt;(:Task)</code>
+      </div>
+    </section>
+
+    <section class="panel graph-panel" aria-labelledby="graph-title">
+      <div class="section-heading">
+        <div><div class="section-kicker">02 / GRAPH</div><h2 id="graph-title">Project assignment graph</h2></div>
+        <span class="dataset-badge">SYNTHETIC DATA</span>
+      </div>
+      <div class="graph-wrap">
+        <svg id="graph" viewBox="0 0 820 230" role="img" aria-label="Project assignment graph"></svg>
+      </div>
+      <div class="legend" aria-label="Graph legend">
+        <span class="legend-item"><span class="legend-line"></span>Existing relationship</span>
+        <span class="legend-item"><span class="legend-line dashed"></span>Proposed change</span>
+      </div>
+    </section>
+
+    <section class="panel diagnosis-panel" aria-labelledby="result-title">
+      <div class="section-heading">
+        <div><div class="section-kicker">03 / RESULT</div><h2 id="result-title">Diagnosis</h2></div>
+      </div>
+      <div class="answer-checks" aria-label="Query result before and after the test">
+        <div class="answer-check"><span>Before test</span><strong id="baseline-result">Not run</strong></div>
+        <div class="answer-check"><span>After rollback</span><strong id="rollback-result">Not run</strong></div>
+      </div>
+      <div id="result" role="status" aria-live="polite">Loading the demo graph...</div>
+      <div class="repair-section">
+        <span class="detail-heading">Compare possible changes</span>
+        <div id="trial-edits" class="repair-grid"></div>
+      </div>
+    </section>
+
+    <section class="panel explanation-panel" aria-labelledby="explanation-title">
+      <div class="section-heading">
+        <div><div class="section-kicker">04 / EVIDENCE</div><h2 id="explanation-title">Why this result?</h2></div>
+      </div>
+      <div id="explanation" aria-live="polite"><span class="explanation-mark" aria-hidden="true">i</span><span id="explanation-text">Run a scenario to see which graph facts support the result.</span></div>
+      <div class="evidence-groups">
+        <div class="evidence-group">
+          <span class="detail-heading">Supporting edges</span>
+          <ul id="supporting-facts" class="detail-list"></ul>
+        </div>
+        <div class="evidence-group">
+          <span class="detail-heading">Rule check</span>
+          <ul id="guardrails" class="detail-list"></ul>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <details class="panel import-panel">
+      <summary>
+        <span>Import and analyze your own graph</span>
+        <span class="import-summary-note">JSON or CSV. Separate data for each browser session.</span>
+      </summary>
+      <div class="import-body">
+        <div class="import-grid">
+          <section class="import-section" aria-labelledby="import-title">
+            <h3 id="import-title">1. Load graph data</h3>
+            <div class="import-controls">
+              <label>File format
+                <select id="import-format">
+                  <option value="json">JSON graph</option>
+                  <option value="csv">Two CSV files</option>
+                </select>
+              </label>
+              <div id="json-file-group">
+                <label>Graph JSON file
+                  <input id="graph-json-file" class="file-input" type="file" accept=".json,application/json">
+                </label>
+              </div>
+              <div id="csv-file-group" hidden>
+                <label>Nodes CSV
+                  <input id="nodes-csv-file" class="file-input" type="file" accept=".csv,text/csv">
+                </label>
+                <label class="csv-file-label">Edges CSV
+                  <input id="edges-csv-file" class="file-input" type="file" accept=".csv,text/csv">
+                </label>
+                <label class="csv-file-label">Path definition JSON (optional)
+                  <input id="path-query-file" class="file-input" type="file" accept=".json,application/json">
+                </label>
+              </div>
+              <div class="button-row">
+                <button id="import-button" type="button">Import graph</button>
+                <p id="import-status" class="import-status" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+            <div id="import-preview" class="import-preview" hidden>
+              <div class="import-preview-heading">
+                <h4>Imported graph</h4>
+                <span id="import-counts"></span>
+              </div>
+              <div class="import-data-grid">
+                <div>
+                  <span class="detail-heading">Nodes</span>
+                  <ul id="imported-nodes" class="import-data-list"></ul>
+                </div>
+                <div>
+                  <span class="detail-heading">Relationships &amp; provenance</span>
+                  <ul id="imported-edges" class="import-data-list"></ul>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="import-section" aria-labelledby="path-title">
+            <h3 id="path-title">2. Define a path to investigate</h3>
+            <div class="path-builder">
+              <div class="path-endpoints">
+                <label>Start node label
+                  <input id="path-start-label" value="Project" autocomplete="off">
+                </label>
+                <label>Start node ID
+                  <input id="path-start-id" value="project-alpha" autocomplete="off">
+                </label>
+              </div>
+              <div id="path-steps" class="path-steps" aria-label="Path relationships and node labels"></div>
+              <p id="path-help" class="import-status">A suggested path in JSON (or the optional CSV path file) fills these fields automatically.</p>
+              <p id="path-validation" class="path-validation" aria-live="polite"></p>
+              <div class="path-editor-actions">
+                <button id="add-hop" class="secondary add-hop-button" type="button">Add relationship</button>
+                <span>Up to 4 relationships</span>
+              </div>
+              <label>End node ID
+                <input id="path-end-id" value="task-1" autocomplete="off">
+              </label>
+              <button id="diagnose-path-button" type="button" disabled>Check this path</button>
+            </div>
+          </section>
+        </div>
+
+        <section id="import-diagnosis" class="import-diagnosis" aria-labelledby="path-result-title" hidden>
+          <h3 id="path-result-title">Path diagnosis</h3>
+          <p id="path-result" class="path-result" role="status" aria-live="polite"></p>
+          <div class="path-visual-section">
+            <div class="path-visual-heading">
+              <h4>Path visualization</h4>
+              <p id="path-visual-caption"></p>
+            </div>
+            <div class="path-visual-scroll">
+              <div id="path-visual" class="path-visual" role="img" aria-label="Path visualization"></div>
+            </div>
+            <div class="path-visual-legend" aria-label="Path visualization legend">
+              <span><i></i>Existing relationship</span>
+              <span><i class="hypothetical-key"></i>Proposed change</span>
+              <span><i class="expected-key"></i>Expected relationship, not found</span>
+            </div>
+          </div>
+          <div class="path-evidence">
+            <div>
+              <h4>Supporting edges</h4>
+              <ul id="path-supporting-facts" class="path-evidence-list"></ul>
+            </div>
+            <div>
+              <h4>After the test</h4>
+              <ul id="path-rollback-facts" class="path-evidence-list"></ul>
+            </div>
+          </div>
+          <div id="path-repairs" class="path-repair-list"></div>
+        </section>
+      </div>
+    </details>
+
+    <aside class="notice">
+      <span class="notice-icon" aria-hidden="true">i</span>
+      <p><strong>Suggested links are examples, not facts.</strong> A link can make the query return a result in a temporary test, but that does not confirm it exists in real data. The built-in examples are synthetic. Imported data is kept separately for each browser session and cleared after an hour without use or when the server stops.</p>
+    </aside>
+    <footer><span>GraphBusters | Research prototype</span><span>Uploads are isolated by browser session and expire after inactivity</span></footer>
+  </main>
+  <script>
+    const svg = document.querySelector("#graph");
+    const result = document.querySelector("#result");
+    const form = document.querySelector("#diagnose-form");
+    const submit = document.querySelector("#submit");
+    const scenarioSelect = document.querySelector("#scenario");
+    const scenarioDescription = document.querySelector("#scenario-description");
+    const explanationText = document.querySelector("#explanation-text");
+    const baselineResult = document.querySelector("#baseline-result");
+    const rollbackResult = document.querySelector("#rollback-result");
+    const supportingFacts = document.querySelector("#supporting-facts");
+    const trialEdits = document.querySelector("#trial-edits");
+    const guardrailList = document.querySelector("#guardrails");
+    const importFormat = document.querySelector("#import-format");
+    const importButton = document.querySelector("#import-button");
+    const importStatus = document.querySelector("#import-status");
+    const importPreview = document.querySelector("#import-preview");
+    const importCounts = document.querySelector("#import-counts");
+    const importedNodes = document.querySelector("#imported-nodes");
+    const importedEdges = document.querySelector("#imported-edges");
+    const pathSteps = document.querySelector("#path-steps");
+    const addHopButton = document.querySelector("#add-hop");
+    const diagnosePathButton = document.querySelector("#diagnose-path-button");
+    const importedDiagnosis = document.querySelector("#import-diagnosis");
+    const pathResult = document.querySelector("#path-result");
+    const pathSupportingFacts = document.querySelector("#path-supporting-facts");
+    const pathRollbackFacts = document.querySelector("#path-rollback-facts");
+    const pathRepairs = document.querySelector("#path-repairs");
+    const pathValidation = document.querySelector("#path-validation");
+    const pathVisual = document.querySelector("#path-visual");
+    const pathVisualCaption = document.querySelector("#path-visual-caption");
+    const svgNS = "http://www.w3.org/2000/svg";
+    let activeImportedGraph = null;
+    let pathDiagnosisRunning = false;
+    const linearPositions = {
+      "project-alpha": { x: 25, y: 62 },
+      "contributor-a": { x: 320, y: 62 },
+      "task-1": { x: 615, y: 62 }
+    };
+    const alternativePositions = {
+      "project-alpha": { x: 25, y: 126 },
+      "contributor-a": { x: 320, y: 12 },
+      "contributor-b": { x: 320, y: 222 },
+      "task-1": { x: 615, y: 126 }
+    };
+    const guardrailPositions = {
+      "project-alpha": { x: 25, y: 126 },
+      "contributor-a": { x: 320, y: 12 },
+      "contributor-b": { x: 320, y: 222 },
+      "task-1": { x: 615, y: 222 },
+      "task-2": { x: 615, y: 12 }
+    };
+
+    function element(name, attrs = {}, text = "") {
+      const item = document.createElementNS(svgNS, name);
+      for (const [key, value] of Object.entries(attrs)) item.setAttribute(key, value);
+      if (text) item.textContent = text;
+      return item;
+    }
+
+    function renderGraph(graph, hypothetical = []) {
+      svg.replaceChildren();
+      const positions = graph.layout === "guardrail"
+        ? guardrailPositions
+        : graph.layout === "alternatives"
+          ? alternativePositions
+          : linearPositions;
+      const height = graph.layout === "guardrail" ? 340 : graph.layout === "alternatives" ? 340 : 230;
+      svg.setAttribute("viewBox", `0 0 820 ${height}`);
+      const defs = element("defs");
+      for (const [id, color] of [["arrow", "#6f8881"], ["arrow-hypothetical", "#be852b"]]) {
+        const marker = element("marker", {
+          id,
+          markerWidth: 8,
+          markerHeight: 8,
+          refX: 7,
+          refY: 4,
+          orient: "auto",
+          markerUnits: "strokeWidth"
+        });
+        marker.append(element("path", { d: "M0,0 L8,4 L0,8 Z", fill: color }));
+        defs.append(marker);
+      }
+      svg.append(defs);
+      const nodes = new Map(graph.nodes.map(node => [node.id, node]));
+      for (const edge of [...graph.edges, ...hypothetical]) {
+        const from = positions[edge.from];
+        const to = positions[edge.to];
+        if (!from || !to) continue;
+        const offset = edge.hypothetical ? 9 : 0;
+        const x1 = from.x + 180;
+        const x2 = to.x;
+        const y1 = from.y + 47 + offset;
+        const y2 = to.y + 47 + offset;
+        svg.append(element("line", {
+          x1, y1, x2, y2,
+          class: edge.hypothetical ? "edge hypothetical" : "edge",
+          "marker-end": edge.hypothetical ? "url(#arrow-hypothetical)" : "url(#arrow)"
+        }));
+        const labelX = (x1 + x2) / 2;
+        const labelY = (y1 + y2) / 2 + (edge.hypothetical ? 17 : -9);
+        const labelWidth = Math.min(150, edge.label.length * 5.7 + 12);
+        svg.append(element("rect", {
+          x: labelX - labelWidth / 2,
+          y: labelY - 11,
+          width: labelWidth,
+          height: 15,
+          rx: 4,
+          class: "edge-label-bg"
+        }));
+        svg.append(element("text", {
+          x: labelX,
+          y: labelY,
+          class: edge.hypothetical ? "hypothetical-label" : "edge-label"
+        }, edge.label));
+      }
+      for (const [id, point] of Object.entries(positions)) {
+        const node = nodes.get(id);
+        if (!node) continue;
+        const group = element("g", { class: `node node-${node.kind.toLowerCase()}` });
+        group.append(element("rect", { x: point.x, y: point.y, width: 180, height: 94 }));
+        group.append(element("text", { x: point.x + 14, y: point.y + 34, class: "kind" }, node.kind));
+        group.append(element("text", { x: point.x + 14, y: point.y + 62, class: "id" }, node.id));
+        svg.append(group);
+      }
+    }
+
+    function renderList(list, items, emptyMessage) {
+      list.replaceChildren();
+      const values = items.length > 0 ? items : [emptyMessage];
+      for (const value of values) {
+        const item = document.createElement("li");
+        item.textContent = value;
+        list.append(item);
+      }
+    }
+
+    function refreshHopControls() {
+      const rows = [...pathSteps.querySelectorAll(".path-step")];
+      addHopButton.disabled = rows.length >= 4;
+      for (const row of rows) {
+        row.querySelector(".remove-hop").disabled = rows.length <= 1;
+      }
+    }
+
+    function addPathStep(edgeType = "", nodeLabel = "") {
+      const row = document.createElement("div");
+      row.className = "path-step";
+
+      const edgeLabel = document.createElement("label");
+      edgeLabel.textContent = "Relationship type";
+      const edgeInput = document.createElement("input");
+      edgeInput.dataset.edgeType = "";
+      edgeInput.value = edgeType;
+      edgeInput.autocomplete = "off";
+      edgeLabel.append(edgeInput);
+
+      const nodeLabelField = document.createElement("label");
+      nodeLabelField.textContent = "Next node label";
+      const nodeInput = document.createElement("input");
+      nodeInput.dataset.nodeLabel = "";
+      nodeInput.value = nodeLabel;
+      nodeInput.autocomplete = "off";
+      nodeLabelField.append(nodeInput);
+
+      const removeButton = document.createElement("button");
+      removeButton.className = "remove-hop";
+      removeButton.type = "button";
+      removeButton.textContent = "×";
+      removeButton.setAttribute("aria-label", "Remove relationship");
+      removeButton.addEventListener("click", () => {
+        row.remove();
+        refreshHopControls();
+        updatePathControls();
+      });
+
+      row.append(edgeLabel, nodeLabelField, removeButton);
+      pathSteps.append(row);
+      refreshHopControls();
+    }
+
+    function configurePathEditor(query) {
+      const startLabel = document.querySelector("#path-start-label");
+      const startId = document.querySelector("#path-start-id");
+      const endId = document.querySelector("#path-end-id");
+      const pathHelp = document.querySelector("#path-help");
+      pathSteps.replaceChildren();
+      if (!query) {
+        startLabel.value = "";
+        startId.value = "";
+        endId.value = "";
+        addPathStep();
+        pathHelp.textContent =
+          "No path was provided. Enter the start and end IDs, then fill in each node label and relationship type.";
+        updatePathControls();
+        return;
+      }
+
+      startLabel.value = query.node_labels[0];
+      startId.value = query.start_id;
+      endId.value = query.end_id;
+      query.edge_types.forEach((edgeType, index) => {
+        addPathStep(edgeType, query.node_labels[index + 1]);
+      });
+      pathHelp.textContent = "Using the path provided in the JSON file.";
+      updatePathControls();
+    }
+
+    function updatePathControls() {
+      if (!activeImportedGraph) {
+        diagnosePathButton.disabled = true;
+        pathValidation.textContent = "";
+        pathValidation.removeAttribute("data-valid");
+        return;
+      }
+
+      const startLabel = document.querySelector("#path-start-label").value.trim();
+      const startId = document.querySelector("#path-start-id").value.trim();
+      const endId = document.querySelector("#path-end-id").value.trim();
+      const rows = [...pathSteps.querySelectorAll(".path-step")];
+      const nodeLabels = [
+        startLabel,
+        ...rows.map(row => row.querySelector("[data-node-label]").value.trim())
+      ];
+      const edgeTypes = rows.map(row => row.querySelector("[data-edge-type]").value.trim());
+      const start = activeImportedGraph.nodes.find(node => node.id === startId);
+      const end = activeImportedGraph.nodes.find(node => node.id === endId);
+      let issue = "";
+      if (!startId || !endId) {
+        issue = "Enter a start and end node ID from the imported graph.";
+      } else if (!start || !end) {
+        issue = "Start and end IDs must belong to the imported graph.";
+      } else if (start.label !== startLabel) {
+        issue = `Start ID ${startId} has label ${start.label}; update the start label.`;
+      } else if (rows.length === 0 || rows.length > 4) {
+        issue = "Use one to four relationships.";
+      } else if (nodeLabels.some(label => !label) || edgeTypes.some(type => !type)) {
+        issue = "Complete every node label and relationship type in the path.";
+      } else if (end.label !== nodeLabels[nodeLabels.length - 1]) {
+        issue = `End ID ${endId} has label ${end.label}; update the final node label.`;
+      }
+
+      pathValidation.textContent = issue || "Ready to check this path.";
+      pathValidation.dataset.valid = String(!issue);
+      diagnosePathButton.disabled = Boolean(issue) || pathDiagnosisRunning;
+    }
+
+    function edgeText(edge) {
+      return `${edge.from} -[:${edge.type}]-> ${edge.to}`;
+    }
+
+    function provenanceText(edge) {
+      return [edge.source, edge.observed_at, edge.note].filter(Boolean).join(", ")
+        || "No provenance supplied";
+    }
+
+    function appendImportedFact(list, edge) {
+      const item = document.createElement("li");
+      const line = document.createElement("span");
+      line.className = "import-edge-line";
+      line.textContent = edgeText(edge);
+      const provenance = document.createElement("span");
+      provenance.className = "import-provenance";
+      provenance.textContent = provenanceText(edge);
+      item.append(line, provenance);
+      list.append(item);
+    }
+
+    function renderImportedGraph(graph) {
+      importedNodes.replaceChildren();
+      importedEdges.replaceChildren();
+      for (const node of graph.nodes) {
+        const item = document.createElement("li");
+        const id = document.createElement("span");
+        id.className = "import-node-id";
+        id.textContent = node.id;
+        const label = document.createElement("span");
+        label.className = "import-node-label";
+        const propertyCount = Object.keys(node.properties ?? {}).length;
+        label.textContent = propertyCount
+          ? `${node.label} (${propertyCount} propert${propertyCount === 1 ? "y" : "ies"})`
+          : node.label;
+        item.append(id, label);
+        importedNodes.append(item);
+      }
+      for (const edge of graph.edges) appendImportedFact(importedEdges, edge);
+      importCounts.textContent = `${graph.nodes.length} nodes, ${graph.edges.length} relationships`;
+      importPreview.hidden = false;
+    }
+
+    function renderImportedFacts(list, facts, emptyMessage) {
+      list.replaceChildren();
+      if (facts.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = emptyMessage;
+        list.append(item);
+        return;
+      }
+      for (const edge of facts) appendImportedFact(list, edge);
+    }
+
+    function orderPathEdges(query, facts) {
+      const ordered = [];
+      let current = query.start_id;
+      for (let index = 0; index < query.edge_types.length; index += 1) {
+        const edge = facts.find(candidate => {
+          if (candidate.from !== current || candidate.type !== query.edge_types[index]) return false;
+          if (index === query.edge_types.length - 1 && candidate.to !== query.end_id) return false;
+          return activeImportedGraph.nodes.some(
+            node => node.id === candidate.to && node.label === query.node_labels[index + 1]
+          );
+        });
+        if (!edge) return null;
+        ordered.push(edge);
+        current = edge.to;
+      }
+      return current === query.end_id ? ordered : null;
+    }
+
+    function renderPathVisual(query, diagnosis) {
+      pathVisual.replaceChildren();
+      let facts = diagnosis.supporting_facts;
+      let hypothetical = null;
+      if (diagnosis.status === "missing" && diagnosis.repairs.length > 0) {
+        const firstRepair = diagnosis.repairs[0];
+        facts = [...firstRepair.supporting_facts, firstRepair.edge];
+        hypothetical = firstRepair.edge;
+        pathVisualCaption.textContent =
+          `Showing repair 1 of ${diagnosis.repairs.length}. The dashed edge is the proposed change.`;
+      } else if (diagnosis.status === "present") {
+        pathVisualCaption.textContent = "This path is in the graph.";
+      } else {
+        pathVisualCaption.textContent = "No path was found. The diagram shows the requested path.";
+      }
+
+      const ordered = orderPathEdges(query, facts);
+      const nodes = ordered
+        ? [
+            { label: query.node_labels[0], id: query.start_id },
+            ...ordered.map((edge, index) => ({
+              label: query.node_labels[index + 1],
+              id: edge.to
+            }))
+          ]
+        : query.node_labels.map((label, index) => ({
+            label,
+            id: index === 0
+              ? query.start_id
+              : index === query.node_labels.length - 1 ? query.end_id : "No matching node"
+          }));
+
+      for (let index = 0; index < nodes.length; index += 1) {
+        const node = nodes[index];
+        const nodeCard = document.createElement("div");
+        nodeCard.className = "path-visual-node";
+        const label = document.createElement("span");
+        label.className = "path-visual-node-label";
+        label.textContent = node.label;
+        const id = document.createElement("strong");
+        id.className = "path-visual-node-id";
+        id.textContent = node.id;
+        if (node.id === "No matching node") id.dataset.missing = "true";
+        nodeCard.append(label, id);
+        pathVisual.append(nodeCard);
+
+        if (index < query.edge_types.length) {
+          const fact = ordered?.[index];
+          const isHypothetical = Boolean(fact && hypothetical
+            && fact.from === hypothetical.from
+            && fact.type === hypothetical.type
+            && fact.to === hypothetical.to);
+          const link = document.createElement("div");
+          link.className = "path-visual-link";
+          link.dataset.kind = ordered ? isHypothetical ? "hypothetical" : "existing" : "expected";
+          const edgeLabel = document.createElement("span");
+          edgeLabel.className = "path-visual-edge-label";
+          edgeLabel.textContent = query.edge_types[index];
+          const line = document.createElement("span");
+          line.className = "path-visual-line";
+          link.append(edgeLabel, line);
+          pathVisual.append(link);
+        }
+      }
+      const sequence = nodes.map(node => `${node.label} ${node.id}`).join(" to ");
+      pathVisual.setAttribute("aria-label", `${sequence}; ${pathVisualCaption.textContent}`);
+    }
+
+    function renderImportedRepairs(repairs) {
+      pathRepairs.replaceChildren();
+      if (repairs.length === 0) return;
+      const visibleRepairs = repairs.slice(0, 100);
+      for (const [index, repair] of visibleRepairs.entries()) {
+        const card = document.createElement("article");
+        card.className = "path-repair-card";
+        const title = document.createElement("h4");
+        title.textContent = `Option ${index + 1} (${repair.edit_cost} edge${repair.edit_cost === 1 ? "" : "s"})`;
+        const edge = document.createElement("p");
+        edge.textContent = edgeText(repair.edge);
+        const status = document.createElement("span");
+        status.className = "import-provenance";
+        status.textContent = repair.query_satisfied
+          ? "Makes the path match. This change is not saved."
+          : "Does not make the path match.";
+        card.append(title, edge, status);
+        if (repair.supporting_facts.length > 0) {
+          const label = document.createElement("span");
+          label.className = "detail-heading";
+          label.textContent = "Supporting edges";
+          const evidence = document.createElement("ul");
+          evidence.className = "path-evidence-list";
+          for (const fact of repair.supporting_facts) appendImportedFact(evidence, fact);
+          card.append(label, evidence);
+        }
+        pathRepairs.append(card);
+      }
+      if (repairs.length > visibleRepairs.length) {
+        const more = document.createElement("p");
+        more.className = "import-status";
+        more.textContent = `Showing 100 of ${repairs.length} repair candidates.`;
+        pathRepairs.append(more);
+      }
+    }
+
+    async function readApiResponse(response) {
+      const body = await response.text();
+      if (!response.ok) throw new Error(body || `Request failed (${response.status}).`);
+      try {
+        return JSON.parse(body);
+      } catch {
+        throw new Error("The server sent an invalid response.");
+      }
+    }
+
+    async function restoreImportedGraph() {
+      const response = await fetch("/api/imported-graph");
+      const graph = await readApiResponse(response);
+      if (!graph) return;
+      activeImportedGraph = graph;
+      renderImportedGraph(graph);
+      configurePathEditor(graph.query);
+      importStatus.dataset.state = "success";
+      importStatus.textContent = graph.query
+        ? "Loaded the graph and its suggested path."
+        : "Loaded the graph for this browser session.";
+    }
+
+    function renderRepairCards(container, repairs, guardrails, graph, task) {
+      container.replaceChildren();
+      if (repairs.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "repair-meta";
+        empty.textContent = "There were no candidate changes to test.";
+        container.append(empty);
+        return;
+      }
+
+      for (const repair of repairs) {
+        const card = document.createElement("article");
+        card.className = "repair-card";
+        if (guardrails.length > 0) {
+          card.dataset.passes = String(repair.guardrail_violations.length === 0);
+        }
+
+        const header = document.createElement("div");
+        header.className = "repair-card-header";
+        const title = document.createElement("div");
+        const option = document.createElement("span");
+        option.className = "repair-option";
+        option.textContent = `Option ${repair.rank}`;
+        const name = document.createElement("h3");
+        name.className = "repair-name";
+        name.textContent = repair.contributor;
+        title.append(option, name);
+
+        const state = document.createElement("span");
+        state.className = "repair-state";
+        state.textContent = guardrails.length === 0
+          ? "No rules were checked"
+          : repair.guardrail_violations.length === 0 ? "Passes all rules" : "Breaks a rule";
+        header.append(title, state);
+
+        const edge = document.createElement("p");
+        edge.className = "repair-edge";
+        edge.textContent = repair.edge;
+        const meta = document.createElement("p");
+        meta.className = "repair-meta";
+        const queryState = repair.satisfies_query
+          ? "Makes the query return a result"
+          : "Does not make the query return a result";
+        const cost = `${repair.edit_cost} edge${repair.edit_cost === 1 ? "" : "s"}`;
+        const guardrailState = repair.guardrail_violations.length > 0
+          ? `Rule conflicts: ${repair.guardrail_violations.join(", ")}`
+          : guardrails.length > 0 ? "Passes all rules" : "No rules were checked";
+        meta.textContent = `${queryState}. Changes: ${cost}. ${guardrailState}.`;
+
+        const preview = document.createElement("button");
+        preview.type = "button";
+        preview.textContent = "Preview this repair";
+        preview.setAttribute("aria-pressed", "false");
+        preview.addEventListener("click", () => {
+          const edgeToPreview = {
+            from: repair.contributor,
+            to: task,
+            label: "ASSIGNED_TO",
+            hypothetical: true
+          };
+          renderGraph(graph, [edgeToPreview]);
+          for (const otherCard of container.querySelectorAll(".repair-card")) {
+            otherCard.classList.toggle("is-selected", otherCard === card);
+          }
+          for (const button of container.querySelectorAll("button")) {
+            button.setAttribute("aria-pressed", String(button === preview));
+          }
+        });
+
+        card.append(header, edge, meta, preview);
+        container.append(card);
+      }
+    }
+
+    function renderAnswerCheck(element, isPresent) {
+      element.dataset.value = isPresent ? "yes" : "no";
+      element.textContent = isPresent ? "Expected path found" : "No matching path";
+    }
+
+    async function loadGraph(scenario) {
+      const response = await fetch(`/api/graph?scenario=${encodeURIComponent(scenario)}`);
+      if (!response.ok) throw new Error(`Could not load graph (${response.status}).`);
+      return response.json();
+    }
+
+    async function loadScenarios() {
+      const response = await fetch("/api/scenarios");
+      if (!response.ok) throw new Error(`Could not load scenarios (${response.status}).`);
+      const scenarios = await response.json();
+      for (const scenario of scenarios) {
+        const option = document.createElement("option");
+        option.value = scenario.id;
+        option.textContent = scenario.title;
+        option.dataset.description = scenario.description;
+        scenarioSelect.append(option);
+      }
+      scenarioSelect.value = "missing";
+      scenarioDescription.textContent = scenarioSelect.selectedOptions[0]?.dataset.description ?? "";
+      renderGraph(await loadGraph(scenarioSelect.value));
+      result.textContent = "Choose a scenario and run the diagnosis.";
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      submit.disabled = true;
+      result.removeAttribute("data-state");
+      result.textContent = "Running the query and checking possible repairs...";
+      try {
+        const scenario = scenarioSelect.value;
+        const graph = await loadGraph(scenario);
+        const formData = new FormData(form);
+        const response = await fetch("/api/diagnose", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            scenario,
+            project: formData.get("project"),
+            task: formData.get("task")
+          })
+        });
+        if (!response.ok) {
+          const message = await response.text();
+          throw new Error(message || `Diagnosis failed (${response.status}).`);
+        }
+        const diagnosis = await response.json();
+        const repairs = diagnosis.verified_contributors.map(contributor => ({
+          from: contributor,
+          to: String(formData.get("task")),
+          label: "ASSIGNED_TO",
+          hypothetical: true
+        }));
+        renderGraph(graph, repairs);
+        renderAnswerCheck(baselineResult, diagnosis.baseline_answer_present);
+        renderAnswerCheck(rollbackResult, diagnosis.answer_present_after_rollback);
+        renderList(
+          supportingFacts,
+          diagnosis.supporting_facts,
+          "See each repair option for its supporting edges."
+        );
+        renderList(guardrailList, diagnosis.guardrails, "No rules were checked.");
+        renderRepairCards(
+          trialEdits,
+          diagnosis.hypothetical_repairs,
+          diagnosis.guardrails,
+          graph,
+          String(formData.get("task"))
+        );
+        result.dataset.state = diagnosis.status;
+        if (diagnosis.status === "missing") {
+          const passingRepairs = diagnosis.hypothetical_repairs.filter(
+            repair => repair.satisfies_query && repair.guardrail_violations.length === 0
+          ).length;
+          const guardrailSummary = diagnosis.guardrails.length > 0
+            ? ` ${passingRepairs} of ${diagnosis.hypothetical_repairs.length} also pass the rule check.`
+            : "";
+          result.textContent = `${repairs.length} possible assignment${repairs.length === 1 ? "" : "s"} made the query return a result.${guardrailSummary} Every proposed change was rolled back.`;
+        } else if (diagnosis.status === "present") {
+          result.textContent = "The path is already present. No repair was needed.";
+        } else {
+          result.textContent = "Adding one relationship did not make the query return a result. There may be another explanation.";
+        }
+        explanationText.textContent = diagnosis.explanation;
+      } catch (error) {
+        result.dataset.state = "error";
+        result.textContent = `Diagnosis failed: ${error.message}`;
+        explanationText.textContent = "The request failed, so no diagnosis is available.";
+        baselineResult.textContent = "Unavailable";
+        rollbackResult.textContent = "Unavailable";
+        baselineResult.removeAttribute("data-value");
+        rollbackResult.removeAttribute("data-value");
+        renderList(supportingFacts, [], "Evidence is unavailable.");
+        renderList(guardrailList, [], "Rules are unavailable.");
+        renderRepairCards(trialEdits, [], [], null, "");
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    scenarioSelect.addEventListener("change", async () => {
+      try {
+        scenarioDescription.textContent =
+          scenarioSelect.selectedOptions[0]?.dataset.description ?? "";
+        renderGraph(await loadGraph(scenarioSelect.value));
+        form.requestSubmit();
+      } catch (error) {
+        result.dataset.state = "error";
+        result.textContent = `Couldn't load this scenario: ${error.message}`;
+      }
+    });
+
+    importFormat.addEventListener("change", () => {
+      document.querySelector("#json-file-group").hidden = importFormat.value !== "json";
+      document.querySelector("#csv-file-group").hidden = importFormat.value !== "csv";
+    });
+
+    function onPathChanged() {
+      importedDiagnosis.hidden = true;
+      updatePathControls();
+    }
+
+    for (const selector of ["#path-start-label", "#path-start-id", "#path-end-id"]) {
+      document.querySelector(selector).addEventListener("input", onPathChanged);
+    }
+    pathSteps.addEventListener("input", onPathChanged);
+    addHopButton.addEventListener("click", () => {
+      addPathStep();
+      updatePathControls();
+    });
+    addPathStep("HAS_CONTRIBUTOR", "Contributor");
+    addPathStep("ASSIGNED_TO", "Task");
+
+    importButton.addEventListener("click", async () => {
+      importButton.disabled = true;
+      importStatus.dataset.state = "";
+      importStatus.textContent = "Reading and checking the graph...";
+      try {
+        let payload;
+        if (importFormat.value === "json") {
+          const file = document.querySelector("#graph-json-file").files[0];
+          if (!file) throw new Error("Choose a JSON graph file first.");
+          payload = { format: "json", graph: JSON.parse(await file.text()) };
+        } else {
+          const nodesFile = document.querySelector("#nodes-csv-file").files[0];
+          const edgesFile = document.querySelector("#edges-csv-file").files[0];
+          if (!nodesFile || !edgesFile) throw new Error("Choose both nodes and edges CSV files.");
+          payload = {
+            format: "csv",
+            nodes_csv: await nodesFile.text(),
+            edges_csv: await edgesFile.text()
+          };
+          const queryFile = document.querySelector("#path-query-file").files[0];
+          if (queryFile) payload.query_json = await queryFile.text();
+        }
+
+        const response = await fetch("/api/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        activeImportedGraph = await readApiResponse(response);
+        renderImportedGraph(activeImportedGraph);
+        configurePathEditor(activeImportedGraph.query);
+        importedDiagnosis.hidden = true;
+        importStatus.dataset.state = "success";
+        importStatus.textContent = activeImportedGraph.query
+          ? "Imported. The suggested path is ready to check."
+          : "Imported for this browser session. Enter the path below.";
+      } catch (error) {
+        importStatus.dataset.state = "error";
+        importStatus.textContent = `Import failed: ${error.message}`;
+      } finally {
+        importButton.disabled = false;
+      }
+    });
+
+    diagnosePathButton.addEventListener("click", async () => {
+      pathDiagnosisRunning = true;
+      updatePathControls();
+      importedDiagnosis.hidden = false;
+      pathResult.removeAttribute("data-state");
+      pathResult.textContent = "Checking the path and possible changes...";
+      try {
+        const rows = [...pathSteps.querySelectorAll(".path-step")];
+        const query = {
+          start_id: document.querySelector("#path-start-id").value.trim(),
+          end_id: document.querySelector("#path-end-id").value.trim(),
+          node_labels: [
+            document.querySelector("#path-start-label").value.trim(),
+            ...rows.map(row => row.querySelector("[data-node-label]").value.trim())
+          ],
+          edge_types: rows.map(row => row.querySelector("[data-edge-type]").value.trim())
+        };
+        const response = await fetch("/api/diagnose-path", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(query)
+        });
+        const diagnosis = await readApiResponse(response);
+        renderPathVisual(query, diagnosis);
+        pathResult.dataset.state = diagnosis.status;
+        pathResult.textContent = `${diagnosis.explanation} Before testing: ${
+          diagnosis.baseline_answer_present ? "the path was present" : "the path was missing"
+        }. After rollback: ${
+          diagnosis.answer_present_after_rollback ? "it is still present" : "it is still missing"
+        }.`;
+        renderImportedFacts(
+          pathSupportingFacts,
+          diagnosis.supporting_facts,
+          "No matching path was present in the original graph."
+        );
+        renderImportedFacts(
+          pathRollbackFacts,
+          [],
+          diagnosis.answer_present_after_rollback
+            ? "The path was already there, so no change was made."
+            : "The imported graph is unchanged. Trial changes were discarded."
+        );
+        renderImportedRepairs(diagnosis.repairs);
+      } catch (error) {
+        pathResult.dataset.state = "error";
+        pathResult.textContent = `Couldn't check the path: ${error.message}`;
+        renderImportedFacts(pathSupportingFacts, [], "Evidence is unavailable.");
+        renderImportedFacts(pathRollbackFacts, [], "Test result is unavailable.");
+        pathRepairs.replaceChildren();
+        pathVisual.replaceChildren();
+        pathVisualCaption.textContent = "";
+      } finally {
+        pathDiagnosisRunning = false;
+        updatePathControls();
+      }
+    });
+
+    loadScenarios().catch(error => {
+      result.dataset.state = "error";
+      result.textContent = `Couldn't load the scenarios: ${error.message}`;
+    });
+    restoreImportedGraph().catch(error => {
+      importStatus.dataset.state = "error";
+      importStatus.textContent = `Couldn't restore the imported graph: ${error.message}`;
+    });
+  </script>
+</body>
+</html>

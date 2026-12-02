@@ -1,0 +1,32 @@
+{
+  "nodes": [
+    { "id": "org-northstar", "label": "Organization" },
+    { "id": "team-graph", "label": "Team" },
+    { "id": "contributor-lee", "label": "Contributor" },
+    { "id": "task-ops", "label": "Task" }
+  ],
+  "edges": [
+    {
+      "from": "org-northstar",
+      "type": "HAS_TEAM",
+      "to": "team-graph",
+      "source": "org-directory",
+      "observed_at": "2026-11-28",
+      "note": "Team ownership record"
+    },
+    {
+      "from": "team-graph",
+      "type": "HAS_MEMBER",
+      "to": "contributor-lee",
+      "source": "team-roster",
+      "observed_at": "2026-11-29",
+      "note": "Current team membership"
+    }
+  ],
+  "query": {
+    "start_id": "org-northstar",
+    "end_id": "task-ops",
+    "node_labels": ["Organization", "Team", "Contributor", "Task"],
+    "edge_types": ["HAS_TEAM", "HAS_MEMBER", "ASSIGNED_TO"]
+  }
+}
