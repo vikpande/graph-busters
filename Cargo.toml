@@ -2,7 +2,7 @@
 name = "graphbusters"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.88"
+rust-version = "1.90"
 license = "Apache-2.0"
 description = "A Rust prototype for explaining missing graph-query results"
 
