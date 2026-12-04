@@ -359,9 +359,9 @@ async fn diagnose(
                 "edge": format!("{} -[:ASSIGNED_TO]-> {}", assessment.contributor, request.task),
                 "supporting_edge": format!("{} -[:HAS_CONTRIBUTOR]-> {}", request.project, assessment.contributor),
                 "rationale": if assessment.satisfies_query {
-                    "The project is already connected to this contributor; adding the assignment completes the requested path in the test."
+                    "This assignment completes a path the graph already partly supports."
                 } else {
-                    "The project is connected to this contributor, but adding the assignment alone did not make the requested path match."
+                    "This assignment alone is not enough to complete the requested path."
                 },
                 "satisfies_query": assessment.satisfies_query,
                 "guardrail_violations": assessment.guardrail_violations,
@@ -610,7 +610,7 @@ mod tests {
         assert!(repair["rationale"]
             .as_str()
             .unwrap()
-            .contains("completes the requested path"));
+            .contains("completes a path"));
         assert_eq!(repair["satisfies_query"], true);
     }
 

@@ -269,22 +269,33 @@
       line-height: 1.5;
       overflow-wrap: anywhere;
     }
+    .detail-list li[data-note="true"] { font-family: inherit; }
     .repair-section { margin-top: 15px; padding-top: 13px; border-top: 1px solid #edf1ef; }
     .repair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
-    .repair-card { min-width: 0; padding: 12px; background: #fbfcfb; border: 1px solid #e2eae6; border-radius: 9px; }
+    .repair-card { display: flex; min-width: 0; flex-direction: column; padding: 14px; background: #fff; border: 1px solid #e2eae6; border-radius: 10px; }
     .repair-card[data-passes="true"] { border-color: #cfe5d8; background: #f7fbf8; }
     .repair-card[data-passes="false"] { border-color: #eed9d4; background: #fff9f8; }
     .repair-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .repair-option { color: #6f7e79; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
     .repair-name { margin: 3px 0 0; color: #263b42; font-size: .78rem; font-weight: 750; }
-    .repair-state { color: #477068; font-size: .63rem; font-weight: 750; }
-    .repair-card[data-passes="false"] .repair-state { color: #a6534e; }
-    .repair-edge { margin: 0 0 7px; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .64rem; overflow-wrap: anywhere; }
-    .repair-detail-label { display: block; margin: 9px 0 4px; color: #75847f; font-size: .58rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
-    .repair-rationale, .repair-impact { margin: 0; color: #596b66; font-size: .66rem; line-height: 1.5; }
-    .repair-evidence { margin: 0; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .61rem; line-height: 1.5; overflow-wrap: anywhere; }
+    .repair-state { flex: 0 0 auto; padding: 5px 8px; color: #397262; background: #eef7f1; border-radius: 999px; font-size: .6rem; font-weight: 750; }
+    .repair-card[data-passes="false"] .repair-state { color: #a6534e; background: #fff0ed; }
+    .repair-rationale { margin: 0 0 10px; color: #596b66; font-size: .68rem; line-height: 1.45; }
+    .repair-path { display: grid; gap: 7px; margin-bottom: 11px; padding: 10px; background: #f7f9f8; border: 1px solid #e9efec; border-radius: 8px; }
+    .repair-path-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: start; gap: 8px; }
+    .repair-path-label { padding-top: 1px; color: #74837e; font-size: .56rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .repair-path-row[data-kind="proposed"] .repair-path-label { color: #9a6a22; }
+    .repair-path-edge { color: #465b56; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .61rem; line-height: 1.45; overflow-wrap: anywhere; }
+    .repair-outcome { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 10px; }
+    .repair-outcome-state { min-width: 0; }
+    .repair-outcome-state span { display: block; color: #7a8883; font-size: .56rem; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; }
+    .repair-outcome-state strong { display: block; margin-top: 3px; color: #556660; font-size: .67rem; }
+    .repair-outcome-state[data-result="found"] strong { color: #28775a; }
+    .repair-outcome-state[data-result="missing"] strong { color: #9a6a22; }
+    .repair-outcome-arrow { color: #96a19d; font-size: .7rem; }
+    .repair-trial-note { margin: 0 0 10px; color: #7a8883; font-size: .61rem; }
     .repair-meta { margin: 0 0 10px; color: #76847f; font-size: .65rem; line-height: 1.45; }
-    .repair-card button { width: 100%; min-height: 34px; padding: 7px 10px; font-size: .7rem; }
+    .repair-card button { width: 100%; min-height: 36px; margin-top: auto; padding: 7px 10px; font-size: .69rem; }
     .explanation-mark {
       display: inline-grid;
       width: 28px;
@@ -816,6 +827,7 @@
       for (const value of values) {
         const item = document.createElement("li");
         item.textContent = value;
+        if (items.length === 0) item.dataset.note = "true";
         list.append(item);
       }
     }
@@ -1160,47 +1172,62 @@
         const state = document.createElement("span");
         state.className = "repair-state";
         state.textContent = guardrails.length === 0
-          ? "No rules were checked"
+          ? repair.satisfies_query ? "Query match" : "No query match"
           : repair.guardrail_violations.length === 0 ? "Passes all rules" : "Breaks a rule";
         header.append(title, state);
 
-        const edge = document.createElement("p");
-        edge.className = "repair-edge";
-        edge.textContent = repair.edge;
-        const rationaleLabel = document.createElement("span");
-        rationaleLabel.className = "repair-detail-label";
-        rationaleLabel.textContent = "Why this might help";
         const rationale = document.createElement("p");
         rationale.className = "repair-rationale";
         rationale.textContent = repair.rationale;
-        const evidenceLabel = document.createElement("span");
-        evidenceLabel.className = "repair-detail-label";
-        evidenceLabel.textContent = "Existing evidence";
-        const evidence = document.createElement("p");
-        evidence.className = "repair-evidence";
-        evidence.textContent = repair.supporting_edge;
-        const meta = document.createElement("p");
-        meta.className = "repair-meta";
-        const queryState = repair.satisfies_query
-          ? "Makes the query return a result"
-          : "Does not make the query return a result";
-        const cost = `${repair.edit_cost} edge${repair.edit_cost === 1 ? "" : "s"}`;
-        const guardrailState = repair.guardrail_violations.length > 0
-          ? `Rule conflicts: ${repair.guardrail_violations.join(", ")}`
-          : guardrails.length > 0 ? "Passes all rules" : "No rules were checked";
-        meta.textContent = `${queryState}. Changes: ${cost}. ${guardrailState}.`;
-        const impactLabel = document.createElement("span");
-        impactLabel.className = "repair-detail-label";
-        impactLabel.textContent = "Query effect in temporary test";
-        const impact = document.createElement("p");
-        impact.className = "repair-impact";
-        impact.textContent = repair.satisfies_query
-          ? "No matching path before -> matching path with this proposed edge. The test was rolled back."
-          : "No matching path before -> still no match with this proposed edge. The test was rolled back.";
+        const path = document.createElement("div");
+        path.className = "repair-path";
+        path.setAttribute("aria-label", "Evidence and proposed relationship");
+        for (const [kind, label, edgeText] of [
+          ["existing", "Already in graph", repair.supporting_edge],
+          ["proposed", "Tested link", repair.edge]
+        ]) {
+          const row = document.createElement("div");
+          row.className = "repair-path-row";
+          row.dataset.kind = kind;
+          const rowLabel = document.createElement("span");
+          rowLabel.className = "repair-path-label";
+          rowLabel.textContent = label;
+          const edge = document.createElement("code");
+          edge.className = "repair-path-edge";
+          edge.textContent = edgeText;
+          row.append(rowLabel, edge);
+          path.append(row);
+        }
+        const outcome = document.createElement("div");
+        outcome.className = "repair-outcome";
+        const before = document.createElement("div");
+        before.className = "repair-outcome-state";
+        before.dataset.result = "missing";
+        const beforeLabel = document.createElement("span");
+        beforeLabel.textContent = "Before";
+        const beforeResult = document.createElement("strong");
+        beforeResult.textContent = "No matching path";
+        before.append(beforeLabel, beforeResult);
+        const transition = document.createElement("span");
+        transition.className = "repair-outcome-arrow";
+        transition.setAttribute("aria-hidden", "true");
+        transition.textContent = "to";
+        const after = document.createElement("div");
+        after.className = "repair-outcome-state";
+        after.dataset.result = repair.satisfies_query ? "found" : "missing";
+        const afterLabel = document.createElement("span");
+        afterLabel.textContent = "With tested link";
+        const afterResult = document.createElement("strong");
+        afterResult.textContent = repair.satisfies_query ? "Path found" : "Still no match";
+        after.append(afterLabel, afterResult);
+        outcome.append(before, transition, after);
+        const trialNote = document.createElement("p");
+        trialNote.className = "repair-trial-note";
+        trialNote.textContent = "Temporary test only; the change was rolled back.";
 
         const preview = document.createElement("button");
         preview.type = "button";
-        preview.textContent = "Preview this repair";
+        preview.textContent = "Preview in graph";
         preview.setAttribute("aria-pressed", "false");
         preview.addEventListener("click", () => {
           const edgeToPreview = {
@@ -1218,18 +1245,7 @@
           }
         });
 
-        card.append(
-          header,
-          edge,
-          rationaleLabel,
-          rationale,
-          evidenceLabel,
-          evidence,
-          impactLabel,
-          impact,
-          meta,
-          preview
-        );
+        card.append(header, rationale, path, outcome, trialNote, preview);
         container.append(card);
       }
     }
@@ -1296,10 +1312,12 @@
         renderAnswerCheck(rollbackResult, diagnosis.answer_present_after_rollback);
         renderList(
           supportingFacts,
-          diagnosis.supporting_facts,
-          "See each repair option for its supporting edges."
+          diagnosis.status === "missing" ? [] : diagnosis.supporting_facts,
+          diagnosis.status === "missing"
+            ? "Supporting evidence is shown with each repair option."
+            : "No supporting edges were found."
         );
-        renderList(guardrailList, diagnosis.guardrails, "No rules were checked.");
+        renderList(guardrailList, diagnosis.guardrails, "No additional rules are checked in this scenario.");
         renderRepairCards(
           trialEdits,
           diagnosis.hypothetical_repairs,
