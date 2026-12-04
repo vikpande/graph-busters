@@ -280,6 +280,9 @@
     .repair-state { color: #477068; font-size: .63rem; font-weight: 750; }
     .repair-card[data-passes="false"] .repair-state { color: #a6534e; }
     .repair-edge { margin: 0 0 7px; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .64rem; overflow-wrap: anywhere; }
+    .repair-detail-label { display: block; margin: 9px 0 4px; color: #75847f; font-size: .58rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .repair-rationale, .repair-impact { margin: 0; color: #596b66; font-size: .66rem; line-height: 1.5; }
+    .repair-evidence { margin: 0; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .61rem; line-height: 1.5; overflow-wrap: anywhere; }
     .repair-meta { margin: 0 0 10px; color: #76847f; font-size: .65rem; line-height: 1.45; }
     .repair-card button { width: 100%; min-height: 34px; padding: 7px 10px; font-size: .7rem; }
     .explanation-mark {
@@ -1164,6 +1167,18 @@
         const edge = document.createElement("p");
         edge.className = "repair-edge";
         edge.textContent = repair.edge;
+        const rationaleLabel = document.createElement("span");
+        rationaleLabel.className = "repair-detail-label";
+        rationaleLabel.textContent = "Why this might help";
+        const rationale = document.createElement("p");
+        rationale.className = "repair-rationale";
+        rationale.textContent = repair.rationale;
+        const evidenceLabel = document.createElement("span");
+        evidenceLabel.className = "repair-detail-label";
+        evidenceLabel.textContent = "Existing evidence";
+        const evidence = document.createElement("p");
+        evidence.className = "repair-evidence";
+        evidence.textContent = repair.supporting_edge;
         const meta = document.createElement("p");
         meta.className = "repair-meta";
         const queryState = repair.satisfies_query
@@ -1174,6 +1189,14 @@
           ? `Rule conflicts: ${repair.guardrail_violations.join(", ")}`
           : guardrails.length > 0 ? "Passes all rules" : "No rules were checked";
         meta.textContent = `${queryState}. Changes: ${cost}. ${guardrailState}.`;
+        const impactLabel = document.createElement("span");
+        impactLabel.className = "repair-detail-label";
+        impactLabel.textContent = "Query effect in temporary test";
+        const impact = document.createElement("p");
+        impact.className = "repair-impact";
+        impact.textContent = repair.satisfies_query
+          ? "No matching path before -> matching path with this proposed edge. The test was rolled back."
+          : "No matching path before -> still no match with this proposed edge. The test was rolled back.";
 
         const preview = document.createElement("button");
         preview.type = "button";
@@ -1195,7 +1218,18 @@
           }
         });
 
-        card.append(header, edge, meta, preview);
+        card.append(
+          header,
+          edge,
+          rationaleLabel,
+          rationale,
+          evidenceLabel,
+          evidence,
+          impactLabel,
+          impact,
+          meta,
+          preview
+        );
         container.append(card);
       }
     }

@@ -357,6 +357,12 @@ async fn diagnose(
             json!({
                 "contributor": assessment.contributor,
                 "edge": format!("{} -[:ASSIGNED_TO]-> {}", assessment.contributor, request.task),
+                "supporting_edge": format!("{} -[:HAS_CONTRIBUTOR]-> {}", request.project, assessment.contributor),
+                "rationale": if assessment.satisfies_query {
+                    "The project is already connected to this contributor; adding the assignment completes the requested path in the test."
+                } else {
+                    "The project is connected to this contributor, but adding the assignment alone did not make the requested path match."
+                },
                 "satisfies_query": assessment.satisfies_query,
                 "guardrail_violations": assessment.guardrail_violations,
                 "passes_guardrails": assessment.guardrail_violations.is_empty(),
@@ -583,6 +589,29 @@ mod tests {
             HeaderValue::from_static("graphbusters_session=not-a-uuid"),
         );
         assert_eq!(get_session_id(&headers), None);
+    }
+
+    #[tokio::test]
+    async fn diagnosis_repairs_explain_their_evidence_and_query_effect() {
+        let response = diagnose(Json(DiagnoseRequest {
+            scenario: "missing".into(),
+            project: "project-alpha".into(),
+            task: "task-1".into(),
+        }))
+        .await
+        .unwrap();
+        let axum::Json(response) = response;
+        let repair = &response["hypothetical_repairs"][0];
+
+        assert_eq!(
+            repair["supporting_edge"],
+            "project-alpha -[:HAS_CONTRIBUTOR]-> contributor-a"
+        );
+        assert!(repair["rationale"]
+            .as_str()
+            .unwrap()
+            .contains("completes the requested path"));
+        assert_eq!(repair["satisfies_query"], true);
     }
 
     #[test]
