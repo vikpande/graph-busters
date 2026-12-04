@@ -354,15 +354,25 @@ async fn diagnose(
         .iter()
         .enumerate()
         .map(|(index, assessment)| {
+            let rank_reason = if !assessment.satisfies_query {
+                "This trial did not return a result, so query-matching candidates rank first."
+                    .to_owned()
+            } else if guardrails.is_empty() {
+                "Matches the query; ties use edit cost, then contributor ID.".to_owned()
+            } else if assessment.guardrail_violations.is_empty() {
+                "Matches the query and passes all checked rules; fewer conflicts rank first, then edit cost and contributor ID."
+                    .to_owned()
+            } else {
+                format!(
+                    "Matches the query but has {} rule conflict(s); fewer conflicts rank first, then edit cost and contributor ID.",
+                    assessment.guardrail_violations.len()
+                )
+            };
             json!({
                 "contributor": assessment.contributor,
                 "edge": format!("{} -[:ASSIGNED_TO]-> {}", assessment.contributor, request.task),
                 "supporting_edge": format!("{} -[:HAS_CONTRIBUTOR]-> {}", request.project, assessment.contributor),
-                "rationale": if assessment.satisfies_query {
-                    "This assignment completes a path the graph already partly supports."
-                } else {
-                    "This assignment alone is not enough to complete the requested path."
-                },
+                "rank_reason": rank_reason,
                 "satisfies_query": assessment.satisfies_query,
                 "guardrail_violations": assessment.guardrail_violations,
                 "passes_guardrails": assessment.guardrail_violations.is_empty(),
@@ -607,11 +617,33 @@ mod tests {
             repair["supporting_edge"],
             "project-alpha -[:HAS_CONTRIBUTOR]-> contributor-a"
         );
-        assert!(repair["rationale"]
+        assert!(repair["rank_reason"]
             .as_str()
             .unwrap()
-            .contains("completes a path"));
+            .contains("ties use edit cost"));
         assert_eq!(repair["satisfies_query"], true);
+    }
+
+    #[tokio::test]
+    async fn diagnosis_explains_rule_based_repair_ranking() {
+        let response = diagnose(Json(DiagnoseRequest {
+            scenario: "guardrail-candidates".into(),
+            project: "project-alpha".into(),
+            task: "task-1".into(),
+        }))
+        .await
+        .unwrap();
+        let axum::Json(response) = response;
+        let repairs = response["hypothetical_repairs"].as_array().unwrap();
+
+        assert!(repairs[0]["rank_reason"]
+            .as_str()
+            .unwrap()
+            .contains("passes all checked rules"));
+        assert!(repairs[1]["rank_reason"]
+            .as_str()
+            .unwrap()
+            .contains("rule conflict"));
     }
 
     #[test]

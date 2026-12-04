@@ -433,6 +433,7 @@
     .path-evidence-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
     .path-evidence-list li { padding: 8px 9px; background: #f8faf9; border: 1px solid #edf1ef; border-radius: 7px; }
     .path-repair-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 14px; }
+    .path-ranking-note { grid-column: 1 / -1; margin: 0; color: #687873; font-size: .66rem; line-height: 1.5; }
     .path-repair-card { padding: 11px 12px; background: #fffaf0; border: 1px solid #f0e2c5; border-radius: 8px; }
     .path-repair-card h4 { margin: 0 0 6px; color: #72531c; font-size: .72rem; }
     .path-repair-card p { margin: 0 0 8px; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .65rem; overflow-wrap: anywhere; }
@@ -947,7 +948,11 @@
     }
 
     function provenanceText(edge) {
-      return [edge.source, edge.observed_at, edge.note].filter(Boolean).join(", ")
+      return [
+        edge.source && `Source: ${edge.source}`,
+        edge.observed_at && `Observed: ${edge.observed_at}`,
+        edge.note && `Note: ${edge.note}`
+      ].filter(Boolean).join("; ")
         || "No provenance supplied";
     }
 
@@ -1086,6 +1091,11 @@
       pathRepairs.replaceChildren();
       if (repairs.length === 0) return;
       const visibleRepairs = repairs.slice(0, 100);
+      const rankingNote = document.createElement("p");
+      rankingNote.className = "path-ranking-note";
+      rankingNote.textContent =
+        "Order: query match, then fewest proposed edges; ties use relationship IDs. Source, date, and notes describe existing evidence, not confidence. Imported paths have no additional rule checks.";
+      pathRepairs.append(rankingNote);
       for (const [index, repair] of visibleRepairs.entries()) {
         const card = document.createElement("article");
         card.className = "path-repair-card";
@@ -1178,7 +1188,7 @@
 
         const rationale = document.createElement("p");
         rationale.className = "repair-rationale";
-        rationale.textContent = repair.rationale;
+        rationale.textContent = `Why this rank: ${repair.rank_reason}`;
         const path = document.createElement("div");
         path.className = "repair-path";
         path.setAttribute("aria-label", "Evidence and proposed relationship");

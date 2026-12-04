@@ -183,9 +183,11 @@ pub fn diagnose(graph: &ImportedGraph, query: &PathQuery) -> Result<PathDiagnosi
         }
     }
     repairs.sort_by(|left, right| {
-        left.edge
-            .from
-            .cmp(&right.edge.from)
+        right
+            .query_satisfied
+            .cmp(&left.query_satisfied)
+            .then_with(|| left.edit_cost.cmp(&right.edit_cost))
+            .then_with(|| left.edge.from.cmp(&right.edge.from))
             .then_with(|| left.edge.kind.cmp(&right.edge.kind))
             .then_with(|| left.edge.to.cmp(&right.edge.to))
     });
