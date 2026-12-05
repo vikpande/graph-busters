@@ -4,6 +4,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY static ./static
+COPY sample-data ./sample-data
 RUN cargo build --locked --release --bin graphbusters
 
 FROM debian:bookworm-slim
