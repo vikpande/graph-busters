@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    { "id": "svc-checkout", "label": "Service", "properties": { "owner": "Platform" } },
+    { "id": "eng-morgan", "label": "Engineer", "properties": { "shift": "day" } },
+    { "id": "eng-river", "label": "Engineer", "properties": { "shift": "night" } },
+    { "id": "eng-sky", "label": "Engineer", "properties": { "shift": "swing" } },
+    { "id": "incident-204", "label": "Incident", "properties": { "severity": "medium" } }
+  ],
+  "edges": [
+    {
+      "from": "svc-checkout",
+      "type": "HAS_ON_CALL",
+      "to": "eng-river",
+      "source": "on-call-roster",
+      "observed_at": "2026-12-01",
+      "note": "Night coverage"
+    },
+    {
+      "from": "eng-river",
+      "type": "RESPONDED_TO",
+      "to": "incident-204",
+      "source": "incident-log",
+      "observed_at": "2026-12-02",
+      "note": "Responder recorded"
+    },
+    {
+      "from": "svc-checkout",
+      "type": "HAS_ON_CALL",
+      "to": "eng-sky",
+      "source": "on-call-roster",
+      "observed_at": "2026-12-03",
+      "note": "Swing coverage"
+    }
+  ]
+}

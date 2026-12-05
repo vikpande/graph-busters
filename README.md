@@ -113,15 +113,39 @@ For CSV, provide a nodes file with `id,label` headers and an edges file with `fr
 
 In the path editor, enter the start node label and ID, each relationship type and next node label, and the end node ID. Paths can have one to four relationships. GraphBusters checks for that path. If it is missing, it tries adding one relationship at a time and shows which changes make it match. Nothing is saved. The path view shows node labels and IDs, existing relationships, and the proposed relationship as a dashed line. Supporting edges show any provenance supplied in the imported data. The editor does not parse Cypher or filter nodes by their properties.
 
+## Review a graph change
+
+Open **Review a graph change** to compare before-and-after JSON snapshots against required path contracts. A contract contains an ID, a name, and a `query` with the same fields as the path editor. The report lists added, removed, and updated nodes and relationships, and shows which contracts regressed, recovered, passed in both snapshots, or failed in both. A missing endpoint counts as a failed contract for that snapshot.
+
+The snapshots are analyzed in memory for the request and are not stored. This prototype does not connect to Neo4j or GitHub and does not apply changes. The **Try sample review** button demonstrates the flow; its source files are [`graph-before.json`](sample-data/graph-before.json), [`graph-after.json`](sample-data/graph-after.json), and [`graph-contracts.json`](sample-data/graph-contracts.json).
+
+For example, one contract can require the checkout service to have Morgan on call:
+
+```json
+[
+  {
+    "id": "morgan-on-call",
+    "name": "Morgan remains on call for checkout",
+    "query": {
+      "start_id": "svc-checkout",
+      "end_id": "eng-morgan",
+      "node_labels": ["Service", "Engineer"],
+      "edge_types": ["HAS_ON_CALL"]
+    }
+  }
+]
+```
+
 ### Sample upload files
 
 Example files are in [`sample-data/`](sample-data/):
 
-| File(s) | What it demonstrates | Path editor values |
+| File(s) | What it demonstrates | How to use |
 |---|---|---|
 | [`missing-assignment.json`](sample-data/missing-assignment.json) | Missing assignment, with provenance on the existing edge | The path fills in automatically: `Project` / `project-aurora` -> `Contributor` -> `Task` / `task-42` |
 | [`longer-path.json`](sample-data/longer-path.json) | Longer path with a missing final relationship | The path fills in automatically: `Organization` / `org-northstar` -> `Team` -> `Contributor` -> `Task` / `task-ops` |
 | [`on-call-nodes.csv`](sample-data/on-call-nodes.csv) + [`on-call-edges.csv`](sample-data/on-call-edges.csv) + [`on-call-query.json`](sample-data/on-call-query.json) | CSV import with node properties, provenance, and multiple candidate repairs | Select all three files to fill in the path editor |
+| [`graph-before.json`](sample-data/graph-before.json) + [`graph-after.json`](sample-data/graph-after.json) + [`graph-contracts.json`](sample-data/graph-contracts.json) | Snapshot review with a regression, recovery, and a passing path contract | Select the three files in **Review a graph change** |
 
 Run the test suite with:
 
@@ -129,7 +153,7 @@ Run the test suite with:
 rustup run stable cargo test
 ```
 
-The UI is in [`static/index.html`](static/index.html). The local server and API are in [`src/web.rs`](src/web.rs), the CLI starts in [`src/main.rs`](src/main.rs), and the graph logic is in [`src/lib.rs`](src/lib.rs) and [`src/imported_graph.rs`](src/imported_graph.rs). The project uses Relate 1.0.1. See the [Relate Rust API documentation](https://relatedb.ai/docs/reference/api/rust/).
+The UI is in [`static/index.html`](static/index.html). The local server and API are in [`src/web.rs`](src/web.rs), the CLI starts in [`src/main.rs`](src/main.rs), snapshot comparison is in [`src/change_review.rs`](src/change_review.rs), and path logic is in [`src/imported_graph.rs`](src/imported_graph.rs). The project uses Relate 1.0.1. See the [Relate Rust API documentation](https://relatedb.ai/docs/reference/api/rust/).
 
 Example CLI output:
 
@@ -166,10 +190,11 @@ For built-in scenarios, each proposed edge is tested in a separate Relate transa
 - Support branching and property-constrained imported query paths.
 - Let users define allowed edits and graph rules.
 - Compare candidate explanations by edit cost.
+- Run path contracts as a GitHub Actions check against Neo4j snapshots.
 - Add reproducible benchmark cases and a brute-force baseline.
 
 ## Project status
 
-This experimental v0.1.0 release includes five synthetic scenarios and an in-memory importer for small JSON and CSV graphs. The one-task-per-contributor rule is an example, not a general constraint engine. GraphBusters is not a general-purpose editor or decision tool. Browser automation tests have not been added.
+This experimental v0.1.0 release includes five synthetic scenarios, an in-memory importer for small JSON and CSV graphs, and a snapshot reviewer for fixed-path contracts. The one-task-per-contributor rule is an example, not a general constraint engine. GraphBusters is not a general-purpose editor or decision tool. Browser automation tests have not been added.
 
 Apache-2.0 licence.

@@ -217,27 +217,39 @@ pub fn diagnose(graph: &ImportedGraph, query: &PathQuery) -> Result<PathDiagnosi
     }
 }
 
-fn validate_query(graph: &ImportedGraph, query: &PathQuery) -> Result<(), String> {
-    if query.node_labels.len() < 2 || query.node_labels.len() > MAX_PATH_NODES {
-        return Err(format!("A path needs 2 to {MAX_PATH_NODES} node labels."));
+pub fn path_exists(graph: &ImportedGraph, query: &PathQuery) -> Result<bool, String> {
+    let mut snapshot = graph.clone();
+    snapshot.query = None;
+    if snapshot.nodes.is_empty() && snapshot.edges.is_empty() {
+        validate_query_shape(query)?;
+        return Ok(false);
     }
-    if query.edge_types.len() + 1 != query.node_labels.len() {
-        return Err("Add one relationship type between each pair of node labels.".into());
-    }
-    if query.start_id.trim().is_empty() || query.end_id.trim().is_empty() {
-        return Err("Choose a start node ID and an end node ID.".into());
-    }
-    if query
+    snapshot.validate()?;
+    validate_query_shape(query)?;
+
+    let start_label = &query.node_labels[0];
+    let end_label = query
         .node_labels
+        .last()
+        .expect("path has at least two nodes");
+    let start_matches = graph
+        .nodes
         .iter()
-        .any(|label| label.trim().is_empty())
-        || query
-            .edge_types
-            .iter()
-            .any(|edge_type| edge_type.trim().is_empty())
-    {
-        return Err("Fill in every node label and relationship type.".into());
+        .any(|node| node.id == query.start_id && node.label == *start_label);
+    let end_matches = graph
+        .nodes
+        .iter()
+        .any(|node| node.id == query.end_id && node.label == *end_label);
+    if !start_matches || !end_matches {
+        return Ok(false);
     }
+
+    Ok(find_path(graph, query, None).is_some())
+}
+
+fn validate_query(graph: &ImportedGraph, query: &PathQuery) -> Result<(), String> {
+    validate_query_shape(query)?;
+
     let nodes_by_id: HashMap<&str, &GraphNode> = graph
         .nodes
         .iter()
@@ -261,13 +273,45 @@ fn validate_query(graph: &ImportedGraph, query: &PathQuery) -> Result<(), String
             query.end_id
         ));
     };
-    if end.label != *query.node_labels.last().expect("path has at least 2 nodes") {
+    if end.label
+        != *query
+            .node_labels
+            .last()
+            .expect("path has at least two nodes")
+    {
         return Err(format!(
             "{} is labeled {}, not {}.",
             end.id,
             end.label,
-            query.node_labels.last().expect("path has at least 2 nodes")
+            query
+                .node_labels
+                .last()
+                .expect("path has at least two nodes")
         ));
+    }
+    Ok(())
+}
+
+fn validate_query_shape(query: &PathQuery) -> Result<(), String> {
+    if query.node_labels.len() < 2 || query.node_labels.len() > MAX_PATH_NODES {
+        return Err(format!("A path needs 2 to {MAX_PATH_NODES} node labels."));
+    }
+    if query.edge_types.len() + 1 != query.node_labels.len() {
+        return Err("Add one relationship type between each pair of node labels.".into());
+    }
+    if query.start_id.trim().is_empty() || query.end_id.trim().is_empty() {
+        return Err("Choose a start node ID and an end node ID.".into());
+    }
+    if query
+        .node_labels
+        .iter()
+        .any(|label| label.trim().is_empty())
+        || query
+            .edge_types
+            .iter()
+            .any(|edge_type| edge_type.trim().is_empty())
+    {
+        return Err("Fill in every node label and relationship type.".into());
     }
     Ok(())
 }

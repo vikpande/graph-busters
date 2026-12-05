@@ -438,6 +438,34 @@
     .path-repair-card h4 { margin: 0 0 6px; color: #72531c; font-size: .72rem; }
     .path-repair-card p { margin: 0 0 8px; color: #53665f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .65rem; overflow-wrap: anywhere; }
     .path-repair-card .path-evidence-list { margin-top: 8px; }
+    .review-intro { margin: 18px 0 12px; color: #64746e; font-size: .76rem; line-height: 1.55; }
+    .review-input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .review-actions { margin-top: 13px; }
+    .review-results { margin-top: 18px; padding-top: 18px; border-top: 1px solid #e8eeeb; }
+    .review-results-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+    .review-results-heading h3 { margin: 0; color: #263b42; font-size: .9rem; }
+    .review-summary { margin: 0; color: #53665f; font-size: .74rem; }
+    .review-contracts { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 9px; margin-top: 12px; }
+    .review-contract-card { padding: 12px; background: #f8faf9; border: 1px solid #e4ebe7; border-radius: 8px; }
+    .review-contract-card[data-status="regressed"] { background: #fff8f6; border-color: #efd8d3; }
+    .review-contract-card[data-status="recovered"] { background: #f3faf5; border-color: #d3e8d9; }
+    .review-contract-card[data-status="failing"] { background: #fffaf1; border-color: #efe2c7; }
+    .review-contract-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .review-contract-heading h4 { margin: 0; color: #293d43; font-size: .75rem; line-height: 1.4; }
+    .review-contract-status { color: #687873; font-size: .59rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-align: right; }
+    .review-contract-card[data-status="regressed"] .review-contract-status { color: #a6534e; }
+    .review-contract-card[data-status="recovered"] .review-contract-status { color: #28775a; }
+    .review-contract-card[data-status="failing"] .review-contract-status { color: #9a6a22; }
+    .review-contract-id { margin: 5px 0 0; color: #7a8883; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .6rem; }
+    .review-contract-comparison { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .review-contract-comparison span { padding: 4px 7px; color: #5f706a; background: #fff; border: 1px solid #e7ece9; border-radius: 999px; font-size: .61rem; }
+    .review-diff-details { margin-top: 15px; border-top: 1px solid #e8eeeb; }
+    .review-diff-details > summary { padding: 12px 0 8px; color: #52645f; cursor: pointer; font-size: .73rem; font-weight: 750; }
+    .review-diff-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .review-diff-card { min-width: 0; padding: 10px; background: #fbfcfb; border: 1px solid #edf1ef; border-radius: 8px; }
+    .review-diff-card h4 { margin: 0 0 8px; color: #75847f; font-size: .61rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+    .review-diff-list { display: grid; gap: 7px; max-height: 220px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+    .review-diff-list li { color: #53665f; font-size: .65rem; line-height: 1.45; overflow-wrap: anywhere; }
     footer {
       display: flex;
       justify-content: space-between;
@@ -503,7 +531,7 @@
     <section class="page-intro">
       <div class="eyebrow">Graph diagnostics demo</div>
       <h1>Investigate missing connections in your graph.</h1>
-      <p>Choose a built-in scenario or import a graph. See why a path is missing and whether adding a relationship would make it match.</p>
+      <p>Diagnose missing paths, compare graph snapshots, and review how changes affect important relationships.</p>
     </section>
     <div class="workspace">
     <section class="panel query-panel" aria-labelledby="query-title">
@@ -689,6 +717,50 @@
       </div>
     </details>
 
+    <details class="panel import-panel review-panel">
+      <summary>
+        <span>Review a graph change</span>
+        <span class="import-summary-note">Compare snapshots against path contracts before a release.</span>
+      </summary>
+      <div class="import-body">
+        <p class="review-intro">Upload before and after graph JSON snapshots plus a JSON array of required path contracts. GraphBusters will report path regressions, recoveries, and changed graph records. Snapshots are analyzed in memory for this request; nothing is stored or written to a database.</p>
+        <div class="review-input-grid">
+          <label>Before snapshot
+            <input id="review-before-file" class="file-input" type="file" accept=".json,application/json">
+          </label>
+          <label>After snapshot
+            <input id="review-after-file" class="file-input" type="file" accept=".json,application/json">
+          </label>
+          <label>Path contracts (JSON array)
+            <input id="review-contracts-file" class="file-input" type="file" accept=".json,application/json">
+          </label>
+        </div>
+        <div class="button-row review-actions">
+          <button id="review-change-button" type="button">Review change</button>
+          <button id="review-sample-button" class="secondary" type="button">Try sample review</button>
+          <p id="review-status" class="import-status" role="status" aria-live="polite"></p>
+        </div>
+        <section id="review-results" class="review-results" aria-labelledby="review-results-title" hidden>
+          <div class="review-results-heading">
+            <h3 id="review-results-title">Review results</h3>
+            <p id="review-summary" class="review-summary"></p>
+          </div>
+          <div id="review-contracts" class="review-contracts"></div>
+          <details class="review-diff-details">
+            <summary>Graph record changes</summary>
+            <div class="review-diff-grid">
+              <section class="review-diff-card"><h4 id="review-added-nodes-title">Added nodes</h4><ul id="review-added-nodes" class="review-diff-list"></ul></section>
+              <section class="review-diff-card"><h4 id="review-removed-nodes-title">Removed nodes</h4><ul id="review-removed-nodes" class="review-diff-list"></ul></section>
+              <section class="review-diff-card"><h4 id="review-updated-nodes-title">Updated nodes</h4><ul id="review-updated-nodes" class="review-diff-list"></ul></section>
+              <section class="review-diff-card"><h4 id="review-added-edges-title">Added relationships</h4><ul id="review-added-edges" class="review-diff-list"></ul></section>
+              <section class="review-diff-card"><h4 id="review-removed-edges-title">Removed relationships</h4><ul id="review-removed-edges" class="review-diff-list"></ul></section>
+              <section class="review-diff-card"><h4 id="review-updated-edges-title">Updated relationships</h4><ul id="review-updated-edges" class="review-diff-list"></ul></section>
+            </div>
+          </details>
+        </section>
+      </div>
+    </details>
+
     <aside class="notice">
       <span class="notice-icon" aria-hidden="true">i</span>
       <p><strong>Suggested links are examples, not facts.</strong> A link can make the query return a result in a temporary test, but that does not confirm it exists in real data. The built-in examples are synthetic. Imported data is kept separately for each browser session and cleared after an hour without use or when the server stops.</p>
@@ -726,6 +798,15 @@
     const pathValidation = document.querySelector("#path-validation");
     const pathVisual = document.querySelector("#path-visual");
     const pathVisualCaption = document.querySelector("#path-visual-caption");
+    const reviewBeforeFile = document.querySelector("#review-before-file");
+    const reviewAfterFile = document.querySelector("#review-after-file");
+    const reviewContractsFile = document.querySelector("#review-contracts-file");
+    const reviewChangeButton = document.querySelector("#review-change-button");
+    const reviewSampleButton = document.querySelector("#review-sample-button");
+    const reviewStatus = document.querySelector("#review-status");
+    const reviewResults = document.querySelector("#review-results");
+    const reviewSummary = document.querySelector("#review-summary");
+    const reviewContracts = document.querySelector("#review-contracts");
     const svgNS = "http://www.w3.org/2000/svg";
     let activeImportedGraph = null;
     let pathDiagnosisRunning = false;
@@ -1128,6 +1209,150 @@
       }
     }
 
+    function renderReviewList(titleId, listId, title, items, formatter) {
+      document.querySelector(titleId).textContent = `${title} (${items.length})`;
+      const list = document.querySelector(listId);
+      list.replaceChildren();
+      if (items.length === 0) {
+        const empty = document.createElement("li");
+        empty.textContent = "No changes";
+        list.append(empty);
+        return;
+      }
+      for (const item of items) {
+        const row = document.createElement("li");
+        row.textContent = formatter(item);
+        list.append(row);
+      }
+    }
+
+    function renderChangeReview(report) {
+      const summary = report.summary;
+      reviewSummary.textContent =
+        `${summary.regressed_contracts} regression(s), ${summary.recovered_contracts} recovery(ies), ` +
+        `${summary.passing_contracts} passing, ${summary.failing_contracts} still failing. ` +
+        `Nodes +${summary.added_nodes}/-${summary.removed_nodes}/~${summary.updated_nodes}; ` +
+        `relationships +${summary.added_edges}/-${summary.removed_edges}/~${summary.updated_edges}.`;
+
+      reviewContracts.replaceChildren();
+      const statusLabels = {
+        passing: "Still passing",
+        regressed: "Regression",
+        recovered: "Recovered",
+        failing: "Still failing"
+      };
+      for (const contract of report.contracts) {
+        const card = document.createElement("article");
+        card.className = "review-contract-card";
+        card.dataset.status = contract.status;
+        const heading = document.createElement("div");
+        heading.className = "review-contract-heading";
+        const name = document.createElement("h4");
+        name.textContent = contract.name;
+        const status = document.createElement("span");
+        status.className = "review-contract-status";
+        status.textContent = statusLabels[contract.status] ?? contract.status;
+        heading.append(name, status);
+        const id = document.createElement("p");
+        id.className = "review-contract-id";
+        id.textContent = contract.id;
+        const comparison = document.createElement("div");
+        comparison.className = "review-contract-comparison";
+        const before = document.createElement("span");
+        before.textContent = `Before: ${contract.before_passes ? "Pass" : "Fail"}`;
+        const after = document.createElement("span");
+        after.textContent = `After: ${contract.after_passes ? "Pass" : "Fail"}`;
+        comparison.append(before, after);
+        card.append(heading, id, comparison);
+        reviewContracts.append(card);
+      }
+
+      const nodeText = node =>
+        `${node.id} (${node.label}) ${JSON.stringify(node.properties ?? {})}`;
+      const edgeTextWithProvenance = edge =>
+        `${edgeText(edge)}; ${provenanceText(edge)}`;
+      renderReviewList(
+        "#review-added-nodes-title",
+        "#review-added-nodes",
+        "Added nodes",
+        report.nodes.added,
+        nodeText
+      );
+      renderReviewList(
+        "#review-removed-nodes-title",
+        "#review-removed-nodes",
+        "Removed nodes",
+        report.nodes.removed,
+        nodeText
+      );
+      renderReviewList(
+        "#review-updated-nodes-title",
+        "#review-updated-nodes",
+        "Updated nodes",
+        report.nodes.updated,
+        update => `${nodeText(update.before)} -> ${nodeText(update.after)}`
+      );
+      renderReviewList(
+        "#review-added-edges-title",
+        "#review-added-edges",
+        "Added relationships",
+        report.edges.added,
+        edgeTextWithProvenance
+      );
+      renderReviewList(
+        "#review-removed-edges-title",
+        "#review-removed-edges",
+        "Removed relationships",
+        report.edges.removed,
+        edgeTextWithProvenance
+      );
+      renderReviewList(
+        "#review-updated-edges-title",
+        "#review-updated-edges",
+        "Updated relationships",
+        report.edges.updated,
+        update => `${edgeText(update.before)} (${provenanceText(update.before)}) -> ` +
+          `${provenanceText(update.after)}`
+      );
+      reviewResults.hidden = false;
+    }
+
+    async function readReviewJson(input, label) {
+      const file = input.files[0];
+      if (!file) throw new Error(`Choose the ${label} JSON file.`);
+      try {
+        return JSON.parse(await file.text());
+      } catch (error) {
+        throw new Error(`${label} is not valid JSON: ${error.message}`);
+      }
+    }
+
+    async function executeChangeReview(loadRequest) {
+      reviewChangeButton.disabled = true;
+      reviewSampleButton.disabled = true;
+      reviewResults.hidden = true;
+      reviewStatus.removeAttribute("data-state");
+      reviewStatus.textContent = "Comparing snapshots and checking path contracts...";
+      try {
+        const request = await loadRequest();
+        const response = await fetch("/api/review-change", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(request)
+        });
+        const report = await readApiResponse(response);
+        renderChangeReview(report);
+        reviewStatus.dataset.state = "success";
+        reviewStatus.textContent = "Review complete. Snapshots were analyzed in memory only.";
+      } catch (error) {
+        reviewStatus.dataset.state = "error";
+        reviewStatus.textContent = `Review failed: ${error.message}`;
+      } finally {
+        reviewChangeButton.disabled = false;
+        reviewSampleButton.disabled = false;
+      }
+    }
+
     async function readApiResponse(response) {
       const body = await response.text();
       if (!response.ok) throw new Error(body || `Request failed (${response.status}).`);
@@ -1499,6 +1724,17 @@
         updatePathControls();
       }
     });
+
+    reviewChangeButton.addEventListener("click", () => executeChangeReview(async () => ({
+      before: await readReviewJson(reviewBeforeFile, "before snapshot"),
+      after: await readReviewJson(reviewAfterFile, "after snapshot"),
+      contracts: await readReviewJson(reviewContractsFile, "path contracts")
+    })));
+
+    reviewSampleButton.addEventListener("click", () => executeChangeReview(async () => {
+      const response = await fetch("/api/review-sample");
+      return readApiResponse(response);
+    }));
 
     loadScenarios().catch(error => {
       result.dataset.state = "error";

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "morgan-on-call",
+    "name": "Morgan remains on call for checkout",
+    "query": {
+      "start_id": "svc-checkout",
+      "end_id": "eng-morgan",
+      "node_labels": ["Service", "Engineer"],
+      "edge_types": ["HAS_ON_CALL"]
+    }
+  },
+  {
+    "id": "sky-on-call",
+    "name": "Sky is added to checkout coverage",
+    "query": {
+      "start_id": "svc-checkout",
+      "end_id": "eng-sky",
+      "node_labels": ["Service", "Engineer"],
+      "edge_types": ["HAS_ON_CALL"]
+    }
+  },
+  {
+    "id": "incident-response",
+    "name": "Checkout has an on-call responder for the incident",
+    "query": {
+      "start_id": "svc-checkout",
+      "end_id": "incident-204",
+      "node_labels": ["Service", "Engineer", "Incident"],
+      "edge_types": ["HAS_ON_CALL", "RESPONDED_TO"]
+    }
+  }
+]

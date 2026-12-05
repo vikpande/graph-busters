@@ -7,7 +7,8 @@ use axum::{
     Router,
 };
 use graphbusters::{
-    assess_repairs, demo_database_for, imported_graph, matches, DemoScenario, RepairGuardrail,
+    assess_repairs, change_review, demo_database_for, imported_graph, matches, DemoScenario,
+    RepairGuardrail,
 };
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -134,6 +135,8 @@ fn router(state: AppState) -> Router {
         .route("/api/import", post(import_graph))
         .route("/api/imported-graph", get(get_imported_graph))
         .route("/api/diagnose-path", post(diagnose_path))
+        .route("/api/review-change", post(review_graph_change))
+        .route("/api/review-sample", get(review_sample))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             session_middleware,
@@ -470,6 +473,27 @@ async fn diagnose_path(
     Ok(Json(diagnosis))
 }
 
+async fn review_graph_change(
+    Json(request): Json<change_review::ReviewRequest>,
+) -> Result<Json<change_review::GraphChangeReport>, (StatusCode, String)> {
+    let report = change_review::review(&request).map_err(bad_request)?;
+    Ok(Json(report))
+}
+
+async fn review_sample() -> Result<Json<change_review::ReviewRequest>, (StatusCode, String)> {
+    let before = serde_json::from_str(include_str!("../sample-data/graph-before.json"))
+        .map_err(internal_error)?;
+    let after = serde_json::from_str(include_str!("../sample-data/graph-after.json"))
+        .map_err(internal_error)?;
+    let contracts = serde_json::from_str(include_str!("../sample-data/graph-contracts.json"))
+        .map_err(internal_error)?;
+    Ok(Json(change_review::ReviewRequest {
+        before,
+        after,
+        contracts,
+    }))
+}
+
 fn parse_nodes_csv(input: &str) -> Result<Vec<imported_graph::GraphNode>, String> {
     let mut reader = csv::ReaderBuilder::new()
         .trim(csv::Trim::All)
@@ -644,6 +668,27 @@ mod tests {
             .as_str()
             .unwrap()
             .contains("rule conflict"));
+    }
+
+    #[tokio::test]
+    async fn bundled_graph_review_sample_returns_regressions_and_recoveries() {
+        let Json(request) = review_sample().await.unwrap();
+        let Json(report) = review_graph_change(Json(request)).await.unwrap();
+
+        assert_eq!(report.summary.regressed_contracts, 1);
+        assert_eq!(report.summary.recovered_contracts, 1);
+        assert_eq!(report.summary.passing_contracts, 1);
+    }
+
+    #[tokio::test]
+    async fn graph_review_rejects_empty_contract_lists() {
+        let Json(mut request) = review_sample().await.unwrap();
+        request.contracts.clear();
+
+        assert!(matches!(
+            review_graph_change(Json(request)).await,
+            Err((StatusCode::BAD_REQUEST, message)) if message.contains("at least one path contract")
+        ));
     }
 
     #[test]
