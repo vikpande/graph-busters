@@ -1,12 +1,16 @@
 # GraphBusters
 
-GraphBusters is a Rust prototype for investigating empty results from graph queries. It checks the requested path and tests whether adding a relationship would make it match. Built-in checks use [Relate](https://github.com/relatedb/relate), and each proposed change is rolled back.
+GraphBusters helps teams investigate missing graph-query paths and review graph changes before release. It explains which graph facts support a result, tests possible relationships as temporary changes, and compares before-and-after snapshots against required path contracts.
+
+Built-in diagnosis uses [Relate](https://github.com/relatedb/relate) in memory and rolls back every trial. Imported graphs and snapshot reviews are also processed in memory; GraphBusters does not modify a graph.
 
 GraphBusters is a working name and has not been cleared for trademark use. The project is independent and is not affiliated with any entertainment franchise.
 
 ## Demo video
 
 [Watch GraphBusters diagnosis on Vimeo](https://vimeo.com/1252144551).
+
+[Try the live app](https://graphbusters.onrender.com).
 
 ## Visual walkthrough
 
@@ -40,9 +44,11 @@ This CSV example shows the path editor, a missing relationship, two tested candi
 
 ![GraphBusters importing CSV graph data and showing a path diagnosis with provenance.](docs/screenshots/graphbusters-imported-path.png)
 
-## Example use case
+## Example use case: customer-support operations
 
-The demo graph has a project, a contributor, and a task. The query checks whether the contributor is assigned to the task. In the missing-assignment scenario, that relationship is absent, so the app tests it as a temporary change. All demo data is synthetic.
+Imagine a customer-support contact center relying on an online checkout service. Morgan and River are on-call engineers for the service, and incidents need a responder. In the sample change, Morgan's on-call link is removed, River stays on call, and Sky joins the roster. GraphBusters flags Morgan's coverage contract as regressed, Sky's as recovered, and confirms the incident-response path still passes.
+
+The names and graph are synthetic. This illustrates a customer-support operations scenario; it is not a real contact-center dataset.
 
 ## How it uses Relate
 
@@ -115,9 +121,9 @@ In the path editor, enter the start node label and ID, each relationship type an
 
 ## Review a graph change
 
-Open **Review a graph change** to compare before-and-after JSON snapshots against required path contracts. A contract contains an ID, a name, and a `query` with the same fields as the path editor. The report lists added, removed, and updated nodes and relationships, and shows which contracts regressed, recovered, passed in both snapshots, or failed in both. A missing endpoint counts as a failed contract for that snapshot.
+Open **Review a graph change** to compare before-and-after JSON snapshots against required path contracts. Each contract has an ID, a name, and a `query` using the same fields as the path editor. The report shows added, removed, and updated graph records, and identifies contracts that regressed, recovered, passed in both snapshots, or failed in both. A missing endpoint counts as a failed contract.
 
-The snapshots are analyzed in memory for the request and are not stored. This prototype does not connect to Neo4j or GitHub and does not apply changes. The **Try sample review** button demonstrates the flow; its source files are [`graph-before.json`](sample-data/graph-before.json), [`graph-after.json`](sample-data/graph-after.json), and [`graph-contracts.json`](sample-data/graph-contracts.json).
+Snapshots are analyzed in memory and not stored. This prototype does not connect to Neo4j or GitHub and does not apply changes. Click **Try sample review** or select the bundled files: [`graph-before.json`](sample-data/graph-before.json), [`graph-after.json`](sample-data/graph-after.json), and [`graph-contracts.json`](sample-data/graph-contracts.json).
 
 For example, one contract can require the checkout service to have Morgan on call:
 
@@ -168,33 +174,12 @@ Query returns a result after rollback: false
 
 ## How it works
 
-1. Create a synthetic graph with a project, contributor, and task.
-2. Check whether the expected path exists.
-3. Find contributors connected to the project and task.
-4. Try each possible assignment in a separate transaction.
-5. Run the query again, then roll back the transaction.
-6. Show the assignments that made the query return a result.
-
-The library functions take a Relate connection plus project and task IDs. IDs must be unique strings, and there must be no active transaction. Use an isolated test graph; this API is not designed for live databases.
+GraphBusters checks whether a requested path exists. If it is missing, it tests possible one-edge changes against the query, reports candidates that make it match, then discards each trial. A candidate is an explanation to investigate, not a confirmed fact.
 
 ## Scope
 
-The built-in scenarios use one fixed query with two relationships. Imported graphs support typed paths with up to four relationships. The app tests one added relationship at a time. It does not parse Cypher or check a domain schema. It may miss explanations that need more than one change. A proposed edge shows how the query responds, but it does not prove that the relationship is true. `Unresolved` means no single added relationship made the path match.
+Built-in scenarios use a fixed query with two relationships; imported paths can contain up to four. The app does not parse Cypher, check a domain schema, or test explanations requiring multiple changes. `Unresolved` means no single added edge made the path match. GraphBusters is an experimental prototype, not a general-purpose graph editor or decision tool.
 
-## Algorithm and research direction
-
-For built-in scenarios, each proposed edge is tested in a separate Relate transaction, then rolled back. Imported-graph checks use an in-memory copy and discard each proposed change. Future work could add branching paths, property filters, and user-defined rules. This is not a general-purpose graph solver.
-
-## Next steps
-
-- Support branching and property-constrained imported query paths.
-- Let users define allowed edits and graph rules.
-- Compare candidate explanations by edit cost.
-- Run path contracts as a GitHub Actions check against Neo4j snapshots.
-- Add reproducible benchmark cases and a brute-force baseline.
-
-## Project status
-
-This experimental v0.1.0 release includes five synthetic scenarios, an in-memory importer for small JSON and CSV graphs, and a snapshot reviewer for fixed-path contracts. The one-task-per-contributor rule is an example, not a general constraint engine. GraphBusters is not a general-purpose editor or decision tool. Browser automation tests have not been added.
+Future work could add branching and property-constrained paths, user-defined graph rules, and GitHub Actions checks for path contracts.
 
 Apache-2.0 licence.
