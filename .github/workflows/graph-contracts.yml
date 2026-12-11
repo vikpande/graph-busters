@@ -1,0 +1,35 @@
+name: Graph contract report
+
+on:
+  pull_request:
+    paths:
+      - 'sample-data/graph-before.json'
+      - 'sample-data/graph-contracts.json'
+      - '.github/workflows/graph-contracts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compare snapshots
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git show "$BASE_SHA:sample-data/graph-before.json" > "$RUNNER_TEMP/graph-base.json"
+          git show "$BASE_SHA:sample-data/graph-contracts.json" > "$RUNNER_TEMP/contracts-base.json"
+          cargo run --locked --quiet -- check \
+            "$RUNNER_TEMP/graph-base.json" sample-data/graph-before.json \
+            "$RUNNER_TEMP/contracts-base.json" > "$RUNNER_TEMP/graph-report.txt"
+          {
+            echo '### Graph contract report'
+            echo
+            sed 's/^/    /' "$RUNNER_TEMP/graph-report.txt"
+          } >> "$GITHUB_STEP_SUMMARY"
