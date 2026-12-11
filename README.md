@@ -123,7 +123,7 @@ In the path editor, enter the start node label and ID, each relationship type an
 
 Open **Review a graph change** to compare before-and-after JSON snapshots against required path contracts. Each contract has an ID, a name, and a `query` using the same fields as the path editor. The report shows added, removed, and updated graph records, and identifies contracts that regressed, recovered, passed in both snapshots, or failed in both. A missing endpoint counts as a failed contract.
 
-Snapshots are analyzed in memory and not stored. This prototype does not connect to Neo4j or GitHub and does not apply changes. Click **Try sample review** or select the bundled files: [`graph-before.json`](sample-data/graph-before.json), [`graph-after.json`](sample-data/graph-after.json), and [`graph-contracts.json`](sample-data/graph-contracts.json).
+Snapshots are analyzed in memory and not stored. The browser reviewer does not connect to Neo4j or apply changes. Click **Try sample review** or select the bundled files: [`graph-before.json`](sample-data/graph-before.json), [`graph-after.json`](sample-data/graph-after.json), and [`graph-contracts.json`](sample-data/graph-contracts.json).
 
 For example, one contract can require the checkout service to have Morgan on call:
 
@@ -141,6 +141,16 @@ For example, one contract can require the checkout service to have Morgan on cal
   }
 ]
 ```
+
+### Check a pull request
+
+```sh
+cargo run -- check sample-data/graph-before.json sample-data/graph-after.json sample-data/graph-contracts.json
+```
+
+The sample reports that Morgan lost checkout coverage and tests restoring the removed link in memory. Nothing is written.
+
+The GitHub workflow compares `sample-data/graph-before.json` in the base branch and PR, using the base branch’s contracts. It posts the report in the Actions summary. Regressions do not fail the job; invalid inputs do. To try it on a PR, copy the sample after snapshot over `graph-before.json`.
 
 ### Sample upload files
 
@@ -180,6 +190,6 @@ GraphBusters checks whether a requested path exists. If it is missing, it tests 
 
 Built-in scenarios use a fixed query with two relationships; imported paths can contain up to four. The app does not parse Cypher, check a domain schema, or test explanations requiring multiple changes. `Unresolved` means no single added edge made the path match. GraphBusters is an experimental prototype, not a general-purpose graph editor or decision tool.
 
-Future work could add branching and property-constrained paths, user-defined graph rules, and GitHub Actions checks for path contracts.
+Future work could add branching and property-constrained paths, and user-defined graph rules.
 
 Apache-2.0 licence.
