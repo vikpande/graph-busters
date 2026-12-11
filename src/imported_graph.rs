@@ -247,6 +247,19 @@ pub fn path_exists(graph: &ImportedGraph, query: &PathQuery) -> Result<bool, Str
     Ok(find_path(graph, query, None).is_some())
 }
 
+pub(crate) fn path_with_edge(graph: &ImportedGraph, query: &PathQuery, edge: &GraphEdge) -> bool {
+    if !graph.nodes.iter().any(|node| node.id == edge.from)
+        || !graph.nodes.iter().any(|node| node.id == edge.to)
+        || !graph
+            .nodes
+            .iter()
+            .any(|node| node.id == query.start_id && node.label == query.node_labels[0])
+    {
+        return false;
+    }
+    find_path(graph, query, Some(edge)).is_some()
+}
+
 fn validate_query(graph: &ImportedGraph, query: &PathQuery) -> Result<(), String> {
     validate_query_shape(query)?;
 

@@ -1,11 +1,15 @@
 use graphbusters::{demo_database, explain, matches, Diagnosis};
 
+mod contract_check;
 mod web;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::args().nth(1).as_deref() == Some("web") {
-        return web::serve().await;
+    let mut args = std::env::args_os().skip(1);
+    match args.next().as_deref().and_then(std::ffi::OsStr::to_str) {
+        Some("web") => return web::serve().await,
+        Some("check") => return contract_check::run(args.collect()),
+        _ => {}
     }
 
     let db = demo_database()?;

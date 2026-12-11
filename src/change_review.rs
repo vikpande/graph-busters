@@ -169,6 +169,20 @@ pub fn review(request: &ReviewRequest) -> Result<GraphChangeReport, String> {
     })
 }
 
+pub fn tested_restorations<'a>(
+    graph: &ImportedGraph,
+    contract: &PathContract,
+    removed: &'a [GraphEdge],
+) -> Result<Vec<&'a GraphEdge>, String> {
+    if imported_graph::path_exists(graph, &contract.query)? {
+        return Ok(Vec::new());
+    }
+    Ok(removed
+        .iter()
+        .filter(|edge| imported_graph::path_with_edge(graph, &contract.query, edge))
+        .collect())
+}
+
 fn validate_snapshot(graph: &ImportedGraph) -> Result<(), String> {
     let mut snapshot = graph.clone();
     snapshot.query = None;
